@@ -1,14 +1,14 @@
-# Local-LLM Knowledge Graphs for VR Meditation Interviews
+# Local-LLM knowledge graphs for VR meditation interviews
 
-EPFL CS-433 (Machine Learning) — Project 2 (ML for Science), in collaboration with Prof. Olaf Blanke's **Laboratory of Cognitive Neuroscience (LNCO)**.
+EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with **Laboratory of Cognitive Neuroscience (LNCO)**.
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)).
 
 ## Goal
 
-In LNCO's Meditation OBE study, participants complete guided VR meditation under synchronous and asynchronous visuo-vestibular conditions followed by semi-structured interviews. The existing pipeline extracts per-interview Knowledge Graphs with `Text2AMR2FRED` (`src/text/knowledge_graph.py`) to feed downstream opinion mining, clustering, and statistical contrasts (`src/analysis/`).
+In LNCO's meditation OBE study, participants complete guided VR meditation under synchronous and asynchronous visuo-vestibular conditions followed by semi-structured interviews. The existing pipeline extracts per-interview Knowledge Graphs with `Text2AMR2FRED` (`src/text/knowledge_graph.py`) to feed downstream opinion mining, clustering, and statistical contrasts (`src/analysis/`).
 
-This project replaces and benchmarks `Text2AMR2FRED` with a fully local LLM-based Knowledge Graph extraction pipeline, preserving participant privacy while evaluating intrinsic graph quality and downstream analytical utility.
+This project replaces and benchmarks `Text2AMR2FRED` with a fully local LLM-based knowledge graph extraction pipeline, preserving participant privacy while evaluating intrinsic graph quality and downstream analytical utility.
 
 ## Setup
 
