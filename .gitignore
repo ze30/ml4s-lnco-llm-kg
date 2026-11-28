@@ -8,9 +8,11 @@ __pycache__/
 venv/
 .venv/
 
-# --- Local config with secrets (HF token). Use configs/config.example.json ---
+# --- Local config with secrets (HF token, API keys). Use configs/config.example.json ---
 configs/config.json
 configs/semantic_probe.json
+.env
+.env.*
 
 # --- Data: keep folder structure only (.gitkeep), ignore all contents ---
 data/raw/*
@@ -20,6 +22,15 @@ data/senticnet/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 !data/results/.gitkeep
+
+# --- Safety net: never commit raw archives, audio/video, or Proton Drive docs ---
+*.zip
+*.wav
+*.WAV
+*.m4a
+*.mp4
+*.docx
+*.pptx
 
 # --- Logs ---
 logs/*

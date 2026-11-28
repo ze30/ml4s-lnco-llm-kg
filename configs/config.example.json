@@ -1,8 +1,8 @@
 {
   "project": {
-    "name": "Interview Analysis Pipeline",
+    "name": "ml4s-lnco-llm-kg",
     "version": "1.0.0",
-    "description": "Semantic analysis pipeline for interview audio files"
+    "description": "Local-LLM Knowledge Graph extraction and analysis for VR meditation interviews"
   },
   "paths": {
     "base_dir": ".",
@@ -15,10 +15,25 @@
   "processing": {
     "batch_size": 4,
     "num_workers": 2,
-    "device": "auto",
-    "whisper_model": "small",
-    "language_detection": false,
-    "translation_enabled": false
+    "device": "auto"
+  },
+  "llm": {
+    "base_url": "http://localhost:11434/v1",
+    "api_key": "ollama",
+    "model": "qwen2.5:7b",
+    "temperature": 0.0
+  },
+  "senticnet": {
+    "download": true,
+    "path": "data/senticnet",
+    "url": "https://sentic.net/senticnet.zip",
+    "neutralize_concrete_nouns": true
+  },
+  "semantic": {
+    "model": "multi-qa-MiniLM-L6-cos-v1",
+    "rerank_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "salience_top_k": 3,
+    "min_pairs": 8
   },
   "logging": {
     "level": "INFO",
@@ -27,6 +42,6 @@
     "retention": "30 days"
   },
   "huggingface": {
-    "token": "hf_YOUR_HUGGINGFACE_TOKEN_HERE"
+    "token": ""
   }
 }

@@ -1,9 +1,8 @@
-name: interview_analysis
+name: ml4s-lnco-llm-kg
 channels:
   - conda-forge
 dependencies:
-  - python=3.14
+  - python=3.11
   - pip
-  - ffmpeg          # required by the scanner (m4a->wav) and audio loading
   - pip:
     - -r requirements.txt

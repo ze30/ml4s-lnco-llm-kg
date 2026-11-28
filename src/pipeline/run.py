@@ -296,6 +296,21 @@ def run_opinions(dataset) -> int:
     return 0
 
 
+def _scan_transcriptions() -> dict:
+    """Fallback dataset discovery from data/processed/transcriptions when raw audio is absent."""
+    trans_dir = Path(config.get("paths.processed_dir")) / "transcriptions"
+    if not trans_dir.exists():
+        return {}
+    dataset = {}
+    for vm_dir in sorted(d for d in trans_dir.iterdir()
+                         if d.is_dir() and d.name.upper().startswith("VM")):
+        files = sorted(p.name for p in vm_dir.glob("*.transcription.json")
+                       if not p.name.startswith("._"))
+        if files:
+            dataset[vm_dir.name] = files
+    return dataset
+
+
 def main() -> int:
     """Main entry point for the pipeline"""
     parser = create_parser()
@@ -304,12 +319,24 @@ def main() -> int:
     if args.debug:
         logger.info("Debug mode enabled")
 
-    # Scan dataset first
+    # Scan raw audio first; fall back to pre-existing transcriptions for text-only workflows
     scanner = AudioScanner()
     dataset = scanner.scan_dataset()
+    has_raw_audio = bool(dataset)
 
     if not dataset:
-        logger.error("No audio files found to process")
+        dataset = _scan_transcriptions()
+        if dataset:
+            logger.info(
+                f"No raw audio in {scanner.raw_dir}; discovered {len(dataset)} VM(s) "
+                f"from pre-existing transcriptions."
+            )
+        else:
+            logger.error("No audio files or transcriptions found to process")
+            return 1
+
+    if not has_raw_audio and (args.diarize or args.transcribe or args.all):
+        logger.error("Raw audio files in data/raw are required for --diarize, --transcribe, or --all")
         return 1
 
     # Optionally restrict to specific VM(s) (e.g. --vm VM11, or --vm 11 12)
