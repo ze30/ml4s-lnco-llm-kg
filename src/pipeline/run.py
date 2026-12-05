@@ -80,6 +80,17 @@ def create_parser():
     )
 
     parser.add_argument(
+        "--kg-llm",
+        action="store_true",
+        help="Build participant-only knowledge graphs from transcripts with the local LLM"
+    )
+    parser.add_argument(
+        "--interview",
+        metavar="RECORDING.wav",
+        help="Restrict --kg-llm to the specified recording filename"
+    )
+
+    parser.add_argument(
         "--opinions",
         action="store_true",
         help="Frame-based shared-opinion analysis across participants (needs --kg + --sentiment)"
@@ -296,6 +307,12 @@ def run_opinions(dataset) -> int:
     return 0
 
 
+def run_kg_llm(dataset, interview) -> int:
+    from src.text.llm_knowledge_graph import run
+
+    return run(Path(config.get("paths.processed_dir")), dataset, config.get("llm"), interview)
+
+
 def _scan_transcriptions() -> dict:
     """Fallback dataset discovery from data/processed/transcriptions when raw audio is absent."""
     trans_dir = Path(config.get("paths.processed_dir")) / "transcriptions"
@@ -316,21 +333,28 @@ def main() -> int:
     parser = create_parser()
     args = parser.parse_args()
 
+    if args.interview and not args.kg_llm:
+        parser.error("--interview requires --kg-llm")
+
     if args.debug:
         logger.info("Debug mode enabled")
 
-    # Scan raw audio first; fall back to pre-existing transcriptions for text-only workflows
-    scanner = AudioScanner()
-    dataset = scanner.scan_dataset()
+    # The LLM-only workflow starts with transcripts and never invokes audio conversion.
+    llm_only = args.kg_llm and not any((
+        args.scan, args.diarize, args.transcribe, args.sentiment,
+        args.topics, args.kg, args.opinions, args.all,
+    ))
+    scanner = None if llm_only else AudioScanner()
+    dataset = {} if llm_only else scanner.scan_dataset()
     has_raw_audio = bool(dataset)
 
     if not dataset:
         dataset = _scan_transcriptions()
         if dataset:
-            logger.info(
-                f"No raw audio in {scanner.raw_dir}; discovered {len(dataset)} VM(s) "
-                f"from pre-existing transcriptions."
-            )
+            message = f"Discovered {len(dataset)} VM(s) from pre-existing transcriptions."
+            if scanner is not None:
+                message = f"No raw audio in {scanner.raw_dir}. {message}"
+            logger.info(message)
         else:
             logger.error("No audio files or transcriptions found to process")
             return 1
@@ -371,6 +395,7 @@ def main() -> int:
         ("sentiment", args.sentiment, lambda: run_sentiment(dataset)),
         ("topics", args.topics, lambda: run_topics(dataset)),
         ("kg", args.kg, lambda: run_kg(dataset)),
+        ("kg-llm", args.kg_llm, lambda: run_kg_llm(dataset, args.interview)),
         ("opinions", args.opinions, lambda: run_opinions(dataset)),
     ]
 
