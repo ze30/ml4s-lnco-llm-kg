@@ -32,6 +32,9 @@ data/senticnet/
 *.docx
 *.pptx
 
+# --- Local draft notes ---
+report_notes.md
+
 # --- Logs ---
 logs/*
 !logs/.gitkeep

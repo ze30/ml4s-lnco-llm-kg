@@ -89,6 +89,39 @@ def create_parser():
         metavar="RECORDING.wav",
         help="Restrict --kg-llm to the specified recording filename"
     )
+    parser.add_argument(
+        "--llm-model",
+        type=str,
+        default=None,
+        help="Override llm.model from configs/config.json"
+    )
+    parser.add_argument(
+        "--llm-reasoning",
+        choices=["default", "none", "low", "medium", "high"],
+        default=None,
+        help="Override llm.reasoning_effort for thinking models"
+    )
+    parser.add_argument(
+        "--llm-out",
+        type=str,
+        default="knowledge_graph_llm",
+        help="Subdirectory under data/processed/ for --kg-llm outputs"
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Re-generate existing LLM knowledge graphs instead of resuming"
+    )
+    parser.add_argument(
+        "--canonicalize",
+        action="store_true",
+        help="Re-run cleanup and deduplication standalone on existing --llm-out graphs"
+    )
+    parser.add_argument(
+        "--no-canonicalize",
+        action="store_true",
+        help="Skip automatic cleanup/deduplication after --kg-llm"
+    )
 
     parser.add_argument(
         "--opinions",
@@ -307,10 +340,32 @@ def run_opinions(dataset) -> int:
     return 0
 
 
-def run_kg_llm(dataset, interview) -> int:
+def run_kg_llm(dataset, args) -> int:
     from src.text.llm_knowledge_graph import run
 
-    return run(Path(config.get("paths.processed_dir")), dataset, config.get("llm"), interview)
+    rc = run(
+        Path(config.get("paths.processed_dir")),
+        dataset,
+        config.get("llm"),
+        interview=args.interview,
+        model_override=args.llm_model,
+        reasoning_override=args.llm_reasoning,
+        output_subdir=args.llm_out,
+        overwrite=args.overwrite,
+    )
+    if rc == 0 and not args.no_canonicalize and not args.canonicalize:
+        return run_canonicalize(args)
+    return rc
+
+
+def run_canonicalize(args) -> int:
+    from src.text.kg_canonicalize import canonicalize_directory
+
+    processed = Path(config.get("paths.processed_dir"))
+    in_dir = processed / args.llm_out
+    out_dir = processed / f"{args.llm_out}_canonical"
+    canonicalize_directory(in_dir, out_dir)
+    return 0
 
 
 def _scan_transcriptions() -> dict:
@@ -340,7 +395,7 @@ def main() -> int:
         logger.info("Debug mode enabled")
 
     # The LLM-only workflow starts with transcripts and never invokes audio conversion.
-    llm_only = args.kg_llm and not any((
+    llm_only = (args.kg_llm or args.canonicalize) and not any((
         args.scan, args.diarize, args.transcribe, args.sentiment,
         args.topics, args.kg, args.opinions, args.all,
     ))
@@ -348,7 +403,11 @@ def main() -> int:
     dataset = {} if llm_only else scanner.scan_dataset()
     has_raw_audio = bool(dataset)
 
-    if not dataset:
+    needs_dataset = any((
+        args.scan, args.diarize, args.transcribe, args.sentiment,
+        args.topics, args.kg, args.kg_llm, args.all,
+    ))
+    if not dataset and needs_dataset:
         dataset = _scan_transcriptions()
         if dataset:
             message = f"Discovered {len(dataset)} VM(s) from pre-existing transcriptions."
@@ -395,7 +454,8 @@ def main() -> int:
         ("sentiment", args.sentiment, lambda: run_sentiment(dataset)),
         ("topics", args.topics, lambda: run_topics(dataset)),
         ("kg", args.kg, lambda: run_kg(dataset)),
-        ("kg-llm", args.kg_llm, lambda: run_kg_llm(dataset, args.interview)),
+        ("kg-llm", args.kg_llm, lambda: run_kg_llm(dataset, args)),
+        ("canonicalize", args.canonicalize, lambda: run_canonicalize(args)),
         ("opinions", args.opinions, lambda: run_opinions(dataset)),
     ]
 

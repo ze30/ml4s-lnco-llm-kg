@@ -18,10 +18,13 @@
     "device": "auto"
   },
   "llm": {
-    "base_url": "http://localhost:11434/v1",
+    "base_url": "http://127.0.0.1:11434/v1",
     "api_key": "ollama",
-    "model": "qwen2.5:7b",
-    "temperature": 0.0
+    "model": "<ollama-model-name>",
+    "temperature": 0.0,
+    "max_tokens": 4096,
+    "reasoning_effort": "low",
+    "block_segments": 4
   },
   "senticnet": {
     "download": true,
