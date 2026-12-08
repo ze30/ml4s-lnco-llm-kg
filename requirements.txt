@@ -1,4 +1,4 @@
-# Local-LLM Knowledge Graphs for VR Meditation Interviews — Python 3.11
+# Local-LLM Knowledge Graphs for VR Meditation Interviews (Python 3.11 / 3.12)
 # Audio-only upstream dependencies (whisper, pyannote, pydub, librosa, soundfile)
 # are omitted because speaker-separated transcripts are provided directly.
 
@@ -30,8 +30,9 @@ smatch>=1.0.4
 py_amr2fred>=0.5.0
 rdflib>=7.0
 
-# --- Opinion analysis (offline SenticNet) ---
-senticnet>=1.6
+# --- Opinion analysis ---
+# SenticNet is fetched and cached automatically by src/text/senticnet_kb.py
+# (senticnet.download: true in configs/config.json); the legacy PyPI package is no longer published.
 
 # --- Statistical analysis & plots ---
 scipy>=1.12
