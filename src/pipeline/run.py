@@ -353,8 +353,10 @@ def run_kg_llm(dataset, args) -> int:
         output_subdir=args.llm_out,
         overwrite=args.overwrite,
     )
-    if rc == 0 and not args.no_canonicalize and not args.canonicalize:
-        return run_canonicalize(args)
+    if not args.no_canonicalize and not args.canonicalize:
+        in_dir = Path(config.get("paths.processed_dir")) / args.llm_out
+        if any(in_dir.glob("*/*.llm-kg.json")):
+            run_canonicalize(args)
     return rc
 
 

@@ -156,49 +156,138 @@ def normalize_predicate(text: str, lemmatizer=None) -> str:
     return s
 
 
+# Opposite-pole token pairs that dense embeddings can map close together.
+_ANTONYM_TOKEN_PAIRS = {
+    frozenset(pair) for pair in (
+        ("light", "heavy"), ("lighter", "heavier"), ("connected", "disconnected"),
+        ("connection", "disconnection"), ("inside", "outside"), ("comfortable", "uncomfortable"),
+        ("relaxed", "tense"), ("relaxed", "anxious"), ("relaxed", "stressed"),
+        ("calm", "scared"), ("calm", "anxious"), ("warm", "cold"), ("warmer", "colder"),
+        ("floating", "sinking"), ("floating", "grounded"), ("fast", "slow"),
+        ("faster", "slower"), ("high", "low"), ("higher", "lower"), ("better", "worse"),
+        ("good", "bad"), ("pleasant", "unpleasant"), ("familiar", "unfamiliar"),
+        ("familiar", "weird"), ("easy", "difficult"), ("easy", "hard"),
+        ("sync", "async"), ("synchronous", "asynchronous"), ("present", "absent"),
+        ("awake", "asleep"), ("normal", "weird"), ("real", "unreal"), ("same", "different"),
+        ("first", "second"), ("first", "third"), ("close", "open"), ("up", "down"),
+        ("safe", "unsafe"), ("stable", "unstable"), ("physical", "non-physical"),
+        ("natural", "unnatural"),
+    )
+}
+_ANTONYM_PHRASE_PAIRS = {
+    frozenset(("in sync", "out of sync")),
+    frozenset(("first person", "third person")),
+}
+_MORPH_NEG_PREFIXES = ("un", "dis", "non-", "non ", "im", "ir", "in")
+
+
+def _is_morph_neg_pair(a: str, b: str) -> bool:
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    if len(short) < 4:
+        return False
+    for pref in _MORPH_NEG_PREFIXES:
+        if not long_.startswith(pref):
+            continue
+        # Reject the preposition "in " (e.g. "in bed" vs "bed"); keep bound prefix "in-" ("insignificant").
+        if pref == "in" and long_[2:3].isspace():
+            continue
+        if long_[len(pref):].strip() == short:
+            return True
+    return False
+
+
+def terms_are_antonyms(a: str, b: str) -> bool:
+    """True when two normalized entity phrases are opposite poles or morphological negations."""
+    if a == b:
+        return False
+    if frozenset((a, b)) in _ANTONYM_PHRASE_PAIRS or _is_morph_neg_pair(a, b):
+        return True
+    ta, tb = a.split(), b.split()
+    if len(ta) == len(tb):
+        diffs = [(wa, wb) for wa, wb in zip(ta, tb) if wa != wb]
+        if len(diffs) == 1:
+            wa, wb = diffs[0]
+            if frozenset((wa, wb)) in _ANTONYM_TOKEN_PAIRS or _is_morph_neg_pair(wa, wb):
+                return True
+    return False
+
+
+def encode_terms(terms: list[str], embed_model: str = "all-MiniLM-L6-v2") -> np.ndarray:
+    """Encode unique strings with SentenceTransformer (prefers local cache offline)."""
+    from sentence_transformers import SentenceTransformer
+
+    device = config.get("processing.device", "cpu")
+    if device not in ("cuda", "mps"):
+        device = "cpu"
+    try:
+        model = SentenceTransformer(embed_model, device=device, local_files_only=True)
+    except Exception:
+        model = SentenceTransformer(embed_model, device=device)
+    return model.encode(terms, normalize_embeddings=True, show_progress_bar=False)
+
+
+def greedy_cluster(
+    uniques: list[str],
+    embs: np.ndarray | None,
+    threshold: float,
+    protected: set[str] | None = None,
+    antonym_guard: bool = True,
+) -> dict[str, str]:
+    """Frequency-ordered greedy merge with optional cluster-wide antonym protection."""
+    protected = protected or set()
+    if not uniques or embs is None or len(uniques) == 1:
+        return {t: t for t in uniques}
+
+    reps: list[int] = []
+    members: dict[str, list[str]] = defaultdict(list)
+    mapping: dict[str, str] = {}
+    for i, term in enumerate(uniques):
+        if term in protected:
+            mapping[term] = term
+            members[term].append(term)
+            continue
+        if reps:
+            sims = embs[reps] @ embs[i]
+            order = np.argsort(sims)[::-1] if antonym_guard else [int(np.argmax(sims))]
+            matched = False
+            for pos in order:
+                if float(sims[pos]) < threshold:
+                    break
+                cand = uniques[reps[int(pos)]]
+                if antonym_guard and any(terms_are_antonyms(term, m) for m in members[cand]):
+                    continue
+                mapping[term] = cand
+                members[cand].append(term)
+                matched = True
+                break
+            if matched:
+                continue
+        reps.append(i)
+        mapping[term] = term
+        members[term].append(term)
+    return mapping
+
+
 def _cluster_terms(
     terms: list[str],
     threshold: float,
     use_embeddings: bool = True,
     embed_model: str = "all-MiniLM-L6-v2",
     protected: set[str] | None = None,
+    antonym_guard: bool = True,
 ) -> dict[str, str]:
     """Greedy frequency-ordered embedding merge returning {term -> canonical_term}."""
-    protected = protected or set()
-    freq = Counter(terms)
-    uniques = [t for t, _ in freq.most_common()]
+    uniques = [t for t, _ in Counter(terms).most_common()]
     if not uniques or not use_embeddings or len(uniques) == 1:
         return {t: t for t in uniques}
 
     try:
-        from sentence_transformers import SentenceTransformer
-
-        device = config.get("processing.device", "cpu")
-        if device not in ("cuda", "mps"):
-            device = "cpu"
-        model = SentenceTransformer(embed_model, device=device)
-        embs = model.encode(uniques, normalize_embeddings=True, show_progress_bar=False)
+        embs = encode_terms(uniques, embed_model=embed_model)
     except Exception as exc:
         logger.warning(f"Embedding canonicalization unavailable ({exc}); using surface normalization only.")
         return {t: t for t in uniques}
 
-    reps: list[int] = []
-    mapping: dict[str, str] = {}
-    for i, term in enumerate(uniques):
-        if term in protected:
-            mapping[term] = term
-            continue
-        best_j, best_sim = -1, 0.0
-        for j in reps:
-            sim = float(np.dot(embs[i], embs[j]))
-            if sim > best_sim:
-                best_sim, best_j = sim, j
-        if best_j >= 0 and best_sim >= threshold:
-            mapping[term] = uniques[best_j]
-        else:
-            reps.append(i)
-            mapping[term] = term
-    return mapping
+    return greedy_cluster(uniques, embs, threshold, protected=protected, antonym_guard=antonym_guard)
 
 
 def _merge_relations(
@@ -309,6 +398,7 @@ def canonicalize_directory(
     entity_threshold: float = 0.78,
     predicate_threshold: float = 0.80,
     use_embeddings: bool = True,
+    antonym_guard: bool = True,
 ) -> dict[str, Any]:
     """Canonicalize all `.llm-kg.json` files under `input_dir` jointly across the corpus."""
     files = sorted(input_dir.glob("*/*.llm-kg.json"))
@@ -337,10 +427,17 @@ def canonicalize_directory(
             all_preds.append(p)
 
     entity_map = _cluster_terms(
-        all_entities, threshold=entity_threshold, use_embeddings=use_embeddings, protected={"participant"}
+        all_entities,
+        threshold=entity_threshold,
+        use_embeddings=use_embeddings,
+        protected={"participant"},
+        antonym_guard=antonym_guard,
     )
     pred_map = _cluster_terms(
-        all_preds, threshold=predicate_threshold, use_embeddings=use_embeddings
+        all_preds,
+        threshold=predicate_threshold,
+        use_embeddings=use_embeddings,
+        antonym_guard=False,
     )
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -364,6 +461,7 @@ def canonicalize_directory(
                 "entity_threshold": entity_threshold,
                 "predicate_threshold": predicate_threshold,
                 "use_embeddings": use_embeddings,
+                "antonym_guard": antonym_guard,
             },
             "canonicalization_stats": stats,
             "relations": merged,
@@ -404,6 +502,7 @@ def main() -> int:
     parser.add_argument("--entity-threshold", type=float, default=0.78)
     parser.add_argument("--predicate-threshold", type=float, default=0.80)
     parser.add_argument("--no-embeddings", action="store_true", help="Disable embedding merge (ablation)")
+    parser.add_argument("--no-antonym-guard", action="store_true", help="Disable opposite-pole merge protection")
     args = parser.parse_args()
 
     processed = Path(config.get("paths.processed_dir", "data/processed"))
@@ -416,6 +515,7 @@ def main() -> int:
         entity_threshold=args.entity_threshold,
         predicate_threshold=args.predicate_threshold,
         use_embeddings=not args.no_embeddings,
+        antonym_guard=not args.no_antonym_guard,
     )
     print(json.dumps(summary, indent=2))
     return 0

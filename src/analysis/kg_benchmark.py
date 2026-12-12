@@ -172,7 +172,7 @@ def _metrics_from_llm_or_kggen(json_path: Path, lemmatizer=None) -> tuple[dict[s
     n_unique_triples = len(set(triples_norm))
     dup_rate = round(1.0 - (n_unique_triples / n_rel), 4) if n_rel else 0.0
     if data.get("canonicalized") and isinstance(data.get("canonicalization_stats"), dict):
-        # Report post-canonicalization duplicate rate (0.0) and also track pre-canonicalization if desired
+        # Canonicalized graphs are already deduplicated.
         dup_rate = 0.0
 
     n_raw_kept = int((data.get("canonicalization_stats") or {}).get("raw_relations", n_rel))
@@ -314,10 +314,13 @@ def plot_benchmark(summaries: list[dict[str, Any]], out_path: Path):
         ax.set_xticklabels(names, rotation=22, ha="right", fontsize=8)
         ax.set_title(title, fontsize=9)
         ax.grid(axis="y", alpha=0.25)
+        ymax = max(vals) if vals else 0.0
+        if ymax > 0:
+            ax.set_ylim(0, ymax * 1.15)
         for bar, s in zip(bars, valid):
             raw_v = s.get(key)
             label = "n/a" if raw_v is None else (f"{raw_v:.2f}" if raw_v <= 1.0 else f"{raw_v:.1f}")
-            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), label,
+            ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + ymax * 0.015, label,
                     ha="center", va="bottom", fontsize=7.5)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.suptitle("Intrinsic KG Benchmark Across Extractors", fontsize=11, fontweight="bold")

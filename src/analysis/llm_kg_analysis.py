@@ -1,6 +1,6 @@
 """Polarity- and relation-aware downstream analysis for LNCO Meditation OBE LLM KGs.
 
-Exploits attributes unavailable in Bruno's Text2AMR2FRED downstream pipeline:
+Exploits attributes unavailable in the upstream Text2AMR2FRED downstream pipeline:
   - Polarity separation (affirmed vs negated experiences, preventing false positives)
   - Modality filtering (stated vs hypothetical)
   - OBE phenomenological domain profiles (bodily_self, vestibular_motion, etc.)
@@ -152,7 +152,10 @@ def _paired_contrast(rows: list[dict[str, Any]], factor_key: str, lvl_a: str, lv
     for r in rows:
         lvl = r.get(factor_key)
         if lvl in (lvl_a, lvl_b):
-            by_vm[r["vm"]][lvl] = r
+            # When split recordings exist for the same (vm, level), keep the primary (largest) session.
+            prev = by_vm[r["vm"]].get(lvl)
+            if prev is None or r.get("n_relations", 0) > prev.get("n_relations", 0):
+                by_vm[r["vm"]][lvl] = r
 
     results = []
     for feat in features:
@@ -202,7 +205,9 @@ def _crossover_interaction(rows: list[dict[str, Any]], features: list[str]) -> l
     by_vm: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     for r in rows:
         if r.get("order") in ("First", "Second"):
-            by_vm[r["vm"]][r["order"]] = r
+            prev = by_vm[r["vm"]].get(r["order"])
+            if prev is None or r.get("n_relations", 0) > prev.get("n_relations", 0):
+                by_vm[r["vm"]][r["order"]] = r
 
     results = []
     for feat in features:
@@ -287,6 +292,15 @@ def _cluster_interviews(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, 
     ax.set_xlabel(f"PC1 ({pca.explained_variance_ratio_[0]*100:.1f}%)")
     ax.set_ylabel(f"PC2 ({pca.explained_variance_ratio_[1]*100:.1f}%)")
     ax.set_title(f"LLM KG Experience Space (k={best_k}, sil={best_sil:.2f}, ARI={np.mean(aris):.2f})")
+    handles = [
+        plt.Line2D([], [], marker="o", ls="", color=palette[c % len(palette)], markersize=7, label=f"Cluster {c}")
+        for c in range(best_k)
+    ]
+    handles += [
+        plt.Line2D([], [], marker=m, ls="", color="0.35", markersize=7, label=cond)
+        for cond, m in markers.items()
+    ]
+    ax.legend(handles=handles, fontsize=8.5, ncol=2, loc="best", frameon=True)
     ax.grid(alpha=0.25)
     fig.tight_layout()
     fig.savefig(out_dir / "llm_kg_pca_clusters.png", dpi=150)
@@ -323,8 +337,11 @@ def _plot_contrasts(cond_res, order_res, out_path: Path):
         ax.set_title(title, fontsize=10)
         for i, r in enumerate(top):
             star = " *" if r.get("fdr_significant") else ""
-            ax.text(r["cohen_dz"], i, f" {r['cohen_dz']:+.2f}{star}", va="center",
-                    ha="left" if r["cohen_dz"] >= 0 else "right", fontsize=7.5)
+            pad = 0.015 if r["cohen_dz"] >= 0 else -0.015
+            ax.text(r["cohen_dz"] + pad, i, f"{r['cohen_dz']:+.2f}{star}", va="center",
+                    ha="left" if r["cohen_dz"] >= 0 else "right", fontsize=7.8)
+        max_abs = max((abs(d) for d in dzs), default=0.5)
+        ax.set_xlim(-max_abs * 1.32, max_abs * 1.32)
         ax.grid(axis="x", alpha=0.25)
     fig.suptitle("Polarity-Aware LLM KG Contrasts (* = FDR < 0.05)", fontsize=11, fontweight="bold")
     fig.tight_layout()
