@@ -220,8 +220,10 @@
           </div>
         </div>
       </section>
-      <div id="export-wrap" class="actions" hidden>
-        <button id="export" type="button">Export review (.json)</button>
+      <div id="review-actions" class="actions" hidden>
+        <input id="review-file" type="file" accept=".json,application/json" hidden>
+        <button id="import-review" type="button">Load review (.json)</button>
+        <button id="export" type="button" hidden>Export review (.json)</button>
       </div>
     </div>
   </div>
@@ -288,6 +290,7 @@
   let selected = null;
   let nodeFilter = null;
   let graphName = "";
+  let graphExtractor = "";
   let decisions = new Map();
   let map = { nodes: [], links: [] };
   let view = { zoom: 1, panX: 0, panY: 0 };
@@ -296,11 +299,13 @@
   let loadId = 0;
 
   function status(item) {
-    return [
-      polarities.get(item.polarity) || "Unknown polarity",
-      modalities.get(item.modality) || "Unknown modality",
+    const isKGGen = graphExtractor === "KGGen";
+    const parts = [
+      polarities.get(item.polarity) || (isKGGen ? "" : "Unknown polarity"),
+      modalities.get(item.modality) || (isKGGen ? "" : "Unknown modality"),
       domains.get(item.category) || item.category || ""
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean);
+    return parts.join(" · ") || "Untagged triple (KGGen)";
   }
 
   function makeTag(key, val, title, extraClass = "") {
@@ -362,7 +367,12 @@
     nodeFilter = null;
     view = { zoom: 1, panX: 0, panY: 0 };
     graphName = typeof data.filename === "string" && data.filename ? data.filename : sourceName;
-    el("file-id").textContent = [graphName, typeof data.model === "string" ? data.model : ""].filter(Boolean).join(" · ");
+    graphExtractor = typeof data.extractor === "string" ? data.extractor : "";
+    el("file-id").textContent = [
+      graphName,
+      graphExtractor,
+      typeof data.model === "string" ? data.model : ""
+    ].filter(Boolean).join(" · ");
     el("filter").value = "";
     el("filter").disabled = !items.length;
     el("sort").disabled = !items.length;
@@ -374,7 +384,8 @@
     const filtered = items.length === visible.length ? "" : `${visible.length} shown of `;
     const rev = decisions.size ? ` · ${decisions.size} reviewed` : "";
     el("count").textContent = graphName ? `${filtered}${items.length} relations${rev}` : "";
-    el("export-wrap").hidden = !decisions.size;
+    el("review-actions").hidden = !items.length;
+    el("export").hidden = !decisions.size;
   }
 
   function refresh() {
@@ -383,7 +394,8 @@
     if (nodeFilter) el("node-filter-text").textContent = `Node: ${nodeFilter}`;
     visible = items.filter((item) => {
       if (nodeFilter && item.subject !== nodeFilter && item.object !== nodeFilter) return false;
-      return normalize([item.subject, item.predicate, item.object, item.qualifier, item.category, status(item)].join(" ")).includes(query);
+      const reviewLabel = assessments[decisions.get(item.id)] || "";
+      return normalize([item.subject, item.predicate, item.object, item.qualifier, item.category, status(item), reviewLabel].join(" ")).includes(query);
     });
     if (el("sort").value === "cited") {
       visible = [...visible].sort((a, b) => quoteCount(b) - quoteCount(a) || a.id - b.id);
@@ -757,6 +769,28 @@
     if (decision) decisions.set(selected, decision);
     else decisions.delete(selected);
     refreshSelection();
+  });
+  el("import-review").addEventListener("click", () => el("review-file").click());
+  el("review-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse((await file.text()).trim());
+      if (!Array.isArray(data?.reviews)) throw new Error("Selected file is not a review JSON.");
+      decisions = new Map();
+      for (const entry of data.reviews) {
+        const id = Number(entry?.relation);
+        if (id >= 1 && id <= items.length && assessments[entry?.decision]) {
+          decisions.set(id, entry.decision);
+        }
+      }
+      el("error").textContent = "";
+      refresh();
+    } catch (error) {
+      el("error").textContent = error instanceof SyntaxError ? "Review file is not valid JSON." : error.message;
+    } finally {
+      event.target.value = "";
+    }
   });
   el("export").addEventListener("click", () => {
     const reviews = [...decisions].sort(([a], [b]) => a - b).map(([relation, decision]) => ({ relation, decision }));

@@ -7,6 +7,7 @@ __pycache__/
 # --- Virtual environment (includes downloaded models: amrlib, senticnet) ---
 venv/
 .venv/
+.venv-*/
 
 # --- Local config with secrets (HF token, API keys). Use configs/config.example.json ---
 configs/config.json

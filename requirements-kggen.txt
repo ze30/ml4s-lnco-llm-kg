@@ -1,0 +1,5 @@
+# Isolated environment for the KGGen baseline (scripts/run_kggen.py, Python 3.12.7)
+# Kept separate from requirements.txt so DSPy/LiteLLM versions stay decoupled from .venv.
+kg-gen==0.4.0
+dspy==3.5.0
+nltk==3.10.4

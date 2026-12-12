@@ -27,7 +27,7 @@ OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama se
 ollama pull <your-model>
 ```
 
-Place the speaker-separated participant folders (`VM05`–`VM43`) under `data/processed/transcriptions/`.
+Place the speaker-separated participant folders (`VM05`–`VM43`) under `data/processed/transcriptions/`. Participant interview transcripts are confidential human-subject neuroscience data from EPFL LNCO (Study 4) and are intentionally excluded from this repository; to test the pipeline without lab data, run `.venv-kggen/bin/python -m scripts.run_kggen` (synthetic dialogue) or click **Try fictional example** in `viewer/index.html`.
 
 ## Run the local LLM KG pipeline
 
@@ -56,6 +56,11 @@ Place the speaker-separated participant folders (`VM05`–`VM43`) under `data/pr
 # Run Sync/Async, trial order, crossover, and clustering stats on the cleaned LLM graphs
 .venv/bin/python -m src.analysis.llm_kg_analysis \
   --input-dir data/processed/knowledge_graph_llm_canonical
+
+# Run canonicalization ablation, LNCO causal/polarity insights, and AMR vs LLM ML benchmark
+.venv/bin/python -m src.analysis.canonicalize_ablation
+.venv/bin/python -m src.analysis.lnco_insights
+.venv/bin/python -m src.analysis.downstream_benchmark
 ```
 
 ## Baselines (Text2AMR2FRED and KGGen)
@@ -72,7 +77,14 @@ ln -sfn model_parse_xfm_bart_base-v0_1_0 "$AMR_DATA_DIR/model_stog"
 .venv/bin/python -m src.pipeline.run --sentiment --kg --opinions
 ```
 
-**KGGen** (optional comparison script in `scripts/run_kggen.py`): requires a separate `venv/kggen` environment with `kg-gen` and NLTK `punkt`/`punkt_tab` (`venv/kggen/bin/python -m scripts.run_kggen --lot --vm VM05`).
+**KGGen** (optional comparison baseline in `scripts/run_kggen.py`): uses an isolated `.venv-kggen` environment from `requirements-kggen.txt` plus NLTK `punkt`/`punkt_tab` so DSPy/LiteLLM dependencies stay separate from `.venv`:
+
+```bash
+python3.12 -m venv .venv-kggen
+.venv-kggen/bin/python -m pip install -r requirements-kggen.txt
+.venv-kggen/bin/python -m nltk.downloader -d .venv-kggen/nltk_data punkt punkt_tab
+.venv-kggen/bin/python -m scripts.run_kggen --batch --vm VM18 VM05 VM11 VM42 VM24
+```
 
 ## Offline graph viewer
 
@@ -80,7 +92,7 @@ ln -sfn model_parse_xfm_bart_base-v0_1_0 "$AMR_DATA_DIR/model_stog"
 open viewer/index.html
 ```
 
-Runs fully offline (strict Content Security Policy blocking network calls). Open any `.llm-kg.json` or `.kggen.json` to pan/zoom the graph, sort relations by timeline or citation count, inspect supporting quotes and tags, and optionally grade relations (`Supported` / `Needs fix` / `Unsupported`) for export into `kg_benchmark.py --reviews-dir`.
+Runs fully offline (strict Content Security Policy blocking network calls). Open any `.llm-kg.json` or `.kggen.json` to pan/zoom the graph, sort relations by timeline or citation count, inspect supporting quotes and tags, and grade relations (`Supported` / `Needs fix` / `Unsupported`). Use **Load review (.json)** to reopen a saved review for the same graph and **Export review (.json)** to save it for `kg_benchmark.py --reviews-dir`.
 
 ## Repository structure
 
@@ -88,6 +100,9 @@ Runs fully offline (strict Content Security Policy blocking network calls). Open
 - `src/text/kg_canonicalize.py` — cleans up raw LLM output (fixes leaked negation words, merges near-identical labels, and combines duplicate edges)
 - `src/analysis/kg_benchmark.py` — computes comparison metrics across extractors and tallies exported manual grades from the viewer
 - `src/analysis/llm_kg_analysis.py` — runs statistical tests (Sync vs Async, trial order, crossover) and clustering on the cleaned LLM graphs
+- `src/analysis/canonicalize_ablation.py` — sweeps embedding models, similarity thresholds, and antonym guards on cached raw LLM graphs
+- `src/analysis/lnco_insights.py` — builds the cohort stimulus-to-experience causal map and polarity-aware OBE construct summary
+- `src/analysis/downstream_benchmark.py` — compares `Text2AMR2FRED` against the LLM graphs on participant-grouped CV classification and clustering stability
 - `src/text/knowledge_graph.py`, `sentiment.py`, `opinions.py`, `src/analysis/*` — upstream baseline pipeline
 - `scripts/run_kggen.py` — local KGGen comparison script
 - `viewer/index.html` — offline interactive graph viewer and manual review UI
