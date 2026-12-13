@@ -320,13 +320,10 @@ def run_benchmark(amr_dir: Path, llm_dir: Path, output_dir: Path) -> dict[str, A
     y_cond = np.array([1 if r["condition"] == "Sync" else 0 for r in records])
 
     X_amr_comp = np.array([[float(r["amr_compact"][f]) for f in AMR_COMPACT_FEATURES] for r in records])
+    # Strictly dimension-matched polarity ablations: 9 vs 9 for classification, 8 vs 8 for clustering.
     nopol_cols = [f"dom_{d}_total_share" for d in CORE_DOMAINS] + ["hypothetical_rate", "qualifier_rate", "non_star_rate"]
-    pol_cols = (
-        [f"dom_{d}_aff_share" for d in CORE_DOMAINS]
-        + [f"dom_{d}_net_balance" for d in CORE_DOMAINS]
-        + ["negation_rate", "hypothetical_rate", "qualifier_rate", "non_star_rate"]
-    )
-    clust_nopol_cols = [f"dom_{d}_total_share" for d in CORE_DOMAINS] + ["non_star_rate"]
+    pol_cols = [f"dom_{d}_net_balance" for d in CORE_DOMAINS] + ["hypothetical_rate", "qualifier_rate", "non_star_rate"]
+    clust_nopol_cols = [f"dom_{d}_total_share" for d in CORE_DOMAINS] + ["hypothetical_rate", "non_star_rate"]
     clust_pol_cols = [f"dom_{d}_net_balance" for d in CORE_DOMAINS] + ["negation_rate", "non_star_rate"]
 
     X_nopol = np.array([[float(r["llm_row"][f]) for f in nopol_cols] for r in records])
@@ -345,7 +342,7 @@ def run_benchmark(amr_dir: Path, llm_dir: Path, output_dir: Path) -> dict[str, A
         ("AMR-Compact (6)", lambda tr, te: (X_amr_comp[tr], X_amr_comp[te])),
         ("AMR-Full (CV-cols)", _amr_full_builder),
         ("LLM-NoPol (9)", lambda tr, te: (X_nopol[tr], X_nopol[te])),
-        ("LLM-Polarity (16)", lambda tr, te: (X_pol[tr], X_pol[te])),
+        ("LLM-Polarity (9)", lambda tr, te: (X_pol[tr], X_pol[te])),
     ):
         for task, centered in (("sync_async_raw", False), ("sync_async_paired", True)):
             clf_rows.append({"representation": name, "task": task, **_eval_logreg_cv(builder, y_cond, groups, centered)})
@@ -357,7 +354,7 @@ def run_benchmark(amr_dir: Path, llm_dir: Path, output_dir: Path) -> dict[str, A
     clust_rows = [
         _eval_clustering("AMR-Compact (6)", X_amr_comp, conds),
         _eval_clustering(f"AMR-Full ({len(all_amr_cols)})", X_amr_full, conds),
-        _eval_clustering("LLM-NoPol (7)", np.array([[float(r["llm_row"][f]) for f in clust_nopol_cols] for r in records]), conds),
+        _eval_clustering("LLM-NoPol (8)", np.array([[float(r["llm_row"][f]) for f in clust_nopol_cols] for r in records]), conds),
         _eval_clustering("LLM-Polarity (8)", np.array([[float(r["llm_row"][f]) for f in clust_pol_cols] for r in records]), conds),
     ]
 

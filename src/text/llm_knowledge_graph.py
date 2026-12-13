@@ -368,6 +368,17 @@ def build_interview_graph(
     }
 
 
+def _is_complete_graph(path: Path) -> bool:
+    """Return True only if an existing graph parsed cleanly with zero failed blocks."""
+    if not path.exists():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return isinstance(data, dict) and data.get("blocks", 0) > 0 and data.get("failed_blocks", 0) == 0
+
+
 def _save_graph(graph: dict, path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     draft = None
@@ -428,9 +439,11 @@ def run(
             for filename, speakers in interviews.items():
                 destination = processed_dir / output_subdir / vm / f"{filename}.llm-kg.json"
                 if destination.exists() and not overwrite:
-                    skipped += 1
-                    logger.info(f"{vm}/{filename}: already exists in {output_subdir}, skipping")
-                    continue
+                    if _is_complete_graph(destination):
+                        skipped += 1
+                        logger.info(f"{vm}/{filename}: already exists in {output_subdir}, skipping")
+                        continue
+                    logger.warning(f"{vm}/{filename}: incomplete output in {output_subdir}, re-extracting")
                 try:
                     graph = build_interview_graph(
                         client, model, temperature, filename, speakers,
@@ -438,6 +451,8 @@ def run(
                         reasoning_effort=reasoning_effort,
                         block_segments=seg_limit,
                     )
+                    if graph["blocks"] > 0 and graph["failed_blocks"] == graph["blocks"]:
+                        raise RuntimeError(f"all {graph['blocks']} blocks failed; refusing to save empty graph")
                     _save_graph(graph, destination)
                 except APIConnectionError:
                     logger.error("Cannot reach the configured LLM server. Check that it is running.")
@@ -447,7 +462,7 @@ def run(
                     if exc.status_code in (401, 403, 404):
                         return 1
                     failed += 1
-                except (ValueError, OSError) as exc:
+                except (ValueError, OSError, RuntimeError) as exc:
                     logger.error(f"{vm}/{filename}: {exc}")
                     failed += 1
                 else:

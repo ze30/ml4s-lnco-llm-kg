@@ -83,6 +83,17 @@ def _interview_type(audio_filename: str) -> str:
     return "Unknown"
 
 
+def _is_complete_output(path: Path) -> bool:
+    """Return True only if an existing KGGen output parsed cleanly with zero failed blocks."""
+    if not path.exists():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return isinstance(data, dict) and data.get("blocks", 0) > 0 and data.get("failed_blocks", 0) == 0
+
+
 def _save_json(payload: dict, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = None
@@ -336,9 +347,11 @@ def _run_batch(args: argparse.Namespace, parser: argparse.ArgumentParser, cfg: d
 
             dest = out_dir / vm / f"{audio_name}.kggen.json"
             if dest.exists() and not args.overwrite and not args.plan:
-                print(f"{vm}/{audio_name}: already exists in {out_dir.name}, skipping", file=sys.stderr)
-                skipped += 1
-                continue
+                if _is_complete_output(dest):
+                    print(f"{vm}/{audio_name}: already exists in {out_dir.name}, skipping", file=sys.stderr)
+                    skipped += 1
+                    continue
+                print(f"{vm}/{audio_name}: incomplete output in {out_dir.name}, re-extracting", file=sys.stderr)
 
             try:
                 timeline, participant, interviewer = _timeline(speakers)
@@ -404,6 +417,13 @@ def _run_batch(args: argparse.Namespace, parser: argparse.ArgumentParser, cfg: d
                 })
 
             elapsed = round(time.perf_counter() - t0, 2)
+            if blocks and failed_blocks == len(blocks):
+                print(
+                    f"{vm}/{audio_name}: all {len(blocks)} blocks failed; refusing to save empty graph",
+                    file=sys.stderr, flush=True,
+                )
+                failed += 1
+                continue
             relations = _format_relations(all_triples)
             result = {
                 **info,
