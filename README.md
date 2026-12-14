@@ -1,6 +1,6 @@
 # Local-LLM knowledge graphs for VR meditation interviews
 
-EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with the **Laboratory of Cognitive Neuroscience (LNCO)**.
+EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with the Laboratory of Cognitive Neuroscience (LNCO).
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)).
 
@@ -8,7 +8,7 @@ This project replaces and benchmarks `Text2AMR2FRED` with a local LLM knowledge-
 
 ## Setup
 
-Use **Python 3.12** (or 3.11) and a local OpenAI-compatible server ([Ollama](https://ollama.com/) bound to `127.0.0.1:11434` with `OLLAMA_NO_CLOUD=1`). Never commit files under `data/` or `configs/config.json`.
+Use Python 3.12 and a local OpenAI-compatible server ([Ollama](https://ollama.com/) bound to `127.0.0.1:11434` with `OLLAMA_NO_CLOUD=1`). Never commit files under `data/` or `configs/config.json`.
 
 ```bash
 git clone git@github.com:ze30/ml4s-lnco-llm-kg.git
@@ -20,18 +20,18 @@ python3.12 -m venv .venv
 cp configs/config.example.json configs/config.json
 ```
 
-Choose a local Ollama model that fits your hardware (you can check [canirun.ai](https://canirun.ai) for what runs well on your RAM/GPU, for example `gpt-oss:20b` on a 24 GB Mac), set `"model"` (and `"reasoning_effort"` if using a thinking model) in `configs/config.json`, then start Ollama locally and pull it:
+Choose a local Ollama model that fits your hardware (you can check [canirun.ai](https://canirun.ai) for what runs well on your machine), set `"model"` (and `"reasoning_effort"` if using a thinking model) in `configs/config.json`, then start Ollama locally and pull it:
 
 ```bash
 OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama serve
 ollama pull <your-model>
 ```
 
-Place the speaker-separated participant folders (`VM05`–`VM43`) under `data/processed/transcriptions/`. Participant interview transcripts are confidential human-subject neuroscience data from EPFL LNCO (Study 4) and are intentionally excluded from this repository; to test the pipeline without lab data, run `.venv-kggen/bin/python -m scripts.run_kggen` (synthetic dialogue) or click **Try fictional example** in `viewer/index.html`.
+Place the speaker-separated participant folders under `data/processed/transcriptions/`. Participant interview transcripts are confidential human-subject neuroscience data the lab and are intentionally excluded from this repository; to test the pipeline without lab data, run `.venv-kggen/bin/python -m scripts.run_kggen` (synthetic dialogue) or click *Try fictional example* in `viewer/index.html`.
 
 ## Run the local LLM KG pipeline
 
-`--kg-llm` runs extraction (resumable by default) and automatically cleans/deduplicates the resulting graphs into `data/processed/knowledge_graph_llm_canonical/`. Raw model outputs are cached in `data/processed/knowledge_graph_llm/` so you can re-run cleanup standalone (`--canonicalize`) in seconds without re-calling the LLM.
+`--kg-llm` runs atomic extraction, resumable by default, and automatically cleans the resulting graphs into `data/processed/knowledge_graph_llm_canonical/`. Raw model outputs are cached in `data/processed/knowledge_graph_llm/` so you can re-run cleanup standalone (`--canonicalize`) in seconds without re-calling the LLM.
 
 ```bash
 # Single participant
@@ -86,13 +86,13 @@ python3.12 -m venv .venv-kggen
 .venv-kggen/bin/python -m scripts.run_kggen --batch --vm VM18 VM05 VM11 VM42 VM24
 ```
 
-## Offline graph viewer
+## KG viewer
 
 ```bash
 open viewer/index.html
 ```
 
-Runs fully offline (strict Content Security Policy blocking network calls). Open any `.llm-kg.json` or `.kggen.json` to pan/zoom the graph, sort relations by timeline or citation count, inspect supporting quotes and tags, and grade relations (`Supported` / `Needs fix` / `Unsupported`). Use **Load review (.json)** to reopen a saved review for the same graph and **Export review (.json)** to save it for `kg_benchmark.py --reviews-dir`.
+Runs offline. Open any `.llm-kg.json` or `.kggen.json` to pan/zoom the graph, sort relations by timeline or citation count, inspect supporting quotes and tags, and grade relations (`Supported` / `Needs fix` / `Unsupported`). Use *Load review (.json)* to reopen a saved review for the same graph and *Export review (.json)* to save it for `kg_benchmark.py --reviews-dir`.
 
 ## Repository structure
 
@@ -105,4 +105,4 @@ Runs fully offline (strict Content Security Policy blocking network calls). Open
 - `src/analysis/downstream_benchmark.py` — compares `Text2AMR2FRED` against the LLM graphs on participant-grouped CV classification and clustering stability
 - `src/text/knowledge_graph.py`, `sentiment.py`, `opinions.py`, `src/analysis/*` — upstream baseline pipeline
 - `scripts/run_kggen.py` — local KGGen comparison script
-- `viewer/index.html` — offline interactive graph viewer and manual review UI
+- `viewer/index.html` — interactive KG viewer and manual review

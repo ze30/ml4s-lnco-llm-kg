@@ -1,118 +1,57 @@
-\documentclass[10pt,twocolumn,letterpaper]{article}
+\documentclass[10pt,conference,compsocconf]{IEEEtran}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[scaled=0.95]{XCharter}
-\usepackage[xcharter,vvarbb]{newtxmath}
-\usepackage[scaled=0.90]{inter}
-\usepackage[scaled=0.88]{inconsolata}
-\usepackage{microtype}
-\usepackage[letterpaper, left=0.68in, right=0.68in, top=0.70in, bottom=0.74in, columnsep=0.25in]{geometry}
+\usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{enumitem}
-\usepackage{xcolor}
-\usepackage{titlesec}
-\usepackage[font=footnotesize, labelfont={sf,bf}, textfont=rm, labelsep=period]{caption}
-\usepackage{cite}
-\usepackage{fancyhdr}
-\usepackage[colorlinks=true, linkcolor=accent, citecolor=accent, urlcolor=accent]{hyperref}
+\usepackage[hidelinks]{hyperref}
 
-\definecolor{ink}{HTML}{1A1F29}
-\definecolor{muted}{HTML}{556070}
-\definecolor{accent}{HTML}{1E4E79}
-\definecolor{rulecol}{HTML}{D6DCE5}
-\definecolor{absbg}{HTML}{F6F8FA}
-
-\color{ink}
-
-\pagestyle{fancy}
-\fancyhf{}
-\renewcommand{\headrulewidth}{0pt}
-\fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}
-
-\titleformat{\section}{\sffamily\bfseries\fontsize{10.5}{12.5}\selectfont\color{ink}}{\color{accent}\thesection}{0.6em}{}
-\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{3.5pt plus 1pt minus 1pt}
-\titleformat{\subsection}{\sffamily\bfseries\fontsize{9.5}{11.5}\selectfont\color{ink}}{\color{muted}\thesubsection}{0.55em}{}
-\titlespacing*{\subsection}{0pt}{6.5pt plus 1.5pt minus 1.5pt}{2pt plus 0.5pt minus 0.5pt}
-
+% Allow two top floats per page without altering template fonts, margins, or text spacing.
 \renewcommand{\dbltopfraction}{0.88}
 \renewcommand{\topfraction}{0.88}
 \renewcommand{\textfraction}{0.10}
 \renewcommand{\dblfloatpagefraction}{0.82}
-\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
-\setlength{\dbltextfloatsep}{7pt plus 2pt minus 2pt}
-\setlength{\floatsep}{5.5pt plus 1.5pt minus 1.5pt}
-\setlength{\dblfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
-\setlength{\abovecaptionskip}{3pt}
-\setlength{\belowcaptionskip}{1pt}
-\setlength{\parindent}{1em}
-\setlength{\parskip}{0pt}
-
-\setlist[enumerate]{leftmargin=1.25em, itemsep=1pt, topsep=2pt, parsep=0pt}
-\setlist[itemize]{leftmargin=1.05em, itemsep=1pt, topsep=2pt, parsep=0pt}
 
 \begin{document}
 
-\twocolumn[{%
-  \begin{@twocolumnfalse}
-    \vspace*{-0.16in}
-    \begin{center}
-      {\sffamily\bfseries\fontsize{16}{19.5}\selectfont\color{ink}%
-        Local LLM knowledge graph extraction from\\spoken VR meditation interviews\par}
-      \vspace{7pt}
-      {\sffamily\fontsize{9.5}{12}\selectfont\color{ink}%
-        Rayane Bentahar \quad\textperiodcentered\quad Ziyad El Arroussi \quad\textperiodcentered\quad Zyad Tajeddine\par}
-      \vspace{2pt}
-      {\ttfamily\fontsize{8.3}{10.5}\selectfont\color{muted}%
-        \{rayane.bentahar, ziyad.elarroussi, zyad.tajeddine\}@epfl.ch\par}
-      \vspace{2pt}
-      {\sffamily\fontsize{8.3}{10.5}\selectfont\color{muted}%
-        \href{https://github.com/ze30/ml4s-lnco-llm-kg}{\texttt{github.com/ze30/ml4s-lnco-llm-kg}}\par}
-    \end{center}
-    \vspace{5pt}
-    \noindent\fcolorbox{rulecol}{absbg}{%
-      \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
-        \vspace{2pt}
-        \footnotesize\linespread{1.08}\selectfont
-        {\sffamily\bfseries\color{accent}Abstract.}\enskip
-        The Laboratory of Cognitive Neuroscience at EPFL (LNCO) turns spoken VR meditation interviews into knowledge graphs with \texttt{Text2AMR2FRED}. On spontaneous speech, that pipeline loses interviewer context, drops negation downstream, fragments concepts across 9,887 entities, and hides causal links. Because transcripts must stay offline, we evaluate two local open-weight LLM alternatives across all 77 valid interviews (38 paired participants) using \texttt{gpt-oss:20b}: off-the-shelf \texttt{KGGen} and a tailored schema-guided extractor with verbatim quote verification, explicit polarity, and antonym-safe entity merging. Across the cohort, \texttt{KGGen} suffers 28.7\% interviewer bleed, lacks polarity and grounding, and runs 63\% slower. Our canonicalized pipeline achieves zero failed blocks, 96.6\% verbatim grounding, 87.1\% strict precision (95.0\% lenient) over 101 audited edges, 4.6$\times$ fewer entities than AMR, and 28.0\% cross-participant overlap. Tracking polarity removes a +28\% heaviness inflation in AMR (+52\% in \texttt{KGGen}), exposes directed stimulus-to-experience pathways, and lifts equal-dimension clustering stability from 0.51 to 0.86 bootstrap ARI and paired Sync/Async AUC from 0.50 to 0.66.
-        \vspace{2pt}
-      \end{minipage}%
-    }
-    \vspace{9pt}
-  \end{@twocolumnfalse}
-}]
+\title{Local LLM Knowledge Graph Extraction from\\Spoken VR Meditation Interviews}
+
+\author{
+  Rayane Bentahar, Ziyad El Arroussi, Zyad Tajeddine\\
+  \texttt{\{rayane.bentahar, ziyad.elarroussi, zyad.tajeddine\}@epfl.ch}\\
+  \href{https://github.com/ze30/ml4s-lnco-llm-kg}{\texttt{github.com/ze30/ml4s-lnco-llm-kg}}
+}
+
+\maketitle
+
+\begin{abstract}
+The Laboratory of Cognitive Neuroscience at EPFL (LNCO) turns spoken VR meditation interviews into knowledge graphs with \texttt{Text2AMR2FRED}. On spontaneous speech, that pipeline loses interviewer context, drops negation downstream, fragments concepts across 9,887 entities, and hides causal links. Because transcripts must stay offline, we evaluate two local open-weight LLM alternatives across all 77 valid interviews (38 paired participants) with \texttt{gpt-oss:20b}: off-the-shelf \texttt{KGGen} and a tailored schema-guided extractor with quote verification, explicit polarity, and antonym-safe merging. Across the cohort, \texttt{KGGen} suffers 28.7\% interviewer bleed, lacks polarity and grounding, and runs 63\% slower. Our canonicalized pipeline achieves zero failed blocks, 96.6\% grounding, 87.1\% strict precision (95.0\% lenient) over 101 audited edges, 4.6$\times$ fewer entities than AMR, and 28.0\% cross-VM overlap. Tracking polarity removes a +28\% heaviness inflation in AMR (+52\% in \texttt{KGGen}), exposes stimulus-to-experience pathways, and lifts equal-dimension clustering stability from 0.51 to 0.86 bootstrap ARI and paired Sync/Async AUC from 0.50 to 0.66.
+\end{abstract}
 
 \section{Introduction}
-Questionnaires capture fixed ratings after virtual-reality (VR) experiments, whereas spoken interviews preserve open-ended phenomenology. In Study~4 (Meditation OBE) at LNCO, participants meditated in a VR lakeside scene on a gently oscillating platform while seeing their virtual body from a third-person perspective (3PP). Each participant completed two randomized sessions: \emph{Sync} (visual motion cues matched platform motion) and \emph{Async} (varied delays with platform motion).
+Questionnaires capture fixed ratings after virtual-reality (VR) experiments, whereas spoken interviews preserve open-ended phenomenology. In Study~4 (Meditation OBE) at LNCO, participants meditated in a VR lakeside scene on a gently oscillating platform while seeing their virtual body from a third-person perspective (3PP). Each completed two randomized sessions: \emph{Sync} (visual cues matched platform motion) and \emph{Async} (varied delays with platform motion).
 
-The lab currently analyses these transcripts offline with \texttt{Text2AMR2FRED}~\cite{gangemi2023text2amr2fred,gangemi2017fred}, followed by WordNet counts~\cite{miller1995wordnet} and SenticNet affect scores~\cite{cambria2022senticnet}. On spontaneous, mostly non-native speech, this pipeline fails in four specific ways:
-\begin{itemize}
-  \item Isolating participant turns strips away the surrounding context, leaving short replies (\emph{``yes, slightly''}) unanchored to the question.
-  \item Concept bags are blind to negation and count \emph{``didn't feel heavy''} identically to \emph{``felt heavy''}.
-  \item Outputs are heavily fragmented and noisy. AMR emits 9,887 entities across 38 participants, 6 of the lab's top 18 topics are fillers (\emph{still, little, then, down, particular, much}), and SenticNet scored \emph{``body''} as rage, requiring manual lexicon hacks.
-  \item Because flat bags drop directed edges, they lose causal links and auditability, hiding which VR cue drove which sensation.
-\end{itemize}
+The lab currently analyses these transcripts offline with \texttt{Text2AMR2FRED}~\cite{gangemi2023text2amr2fred,gangemi2017fred}, followed by WordNet counts~\cite{miller1995wordnet} and SenticNet affect scores~\cite{cambria2022senticnet}. On spontaneous, mostly non-native speech, this fails in four ways: (1)~isolating participant turns strips context, leaving short replies (\emph{``yes, slightly''}) unanchored; (2)~concept bags ignore negation, counting \emph{``didn't feel heavy''} as \emph{``felt heavy''}; (3)~outputs are fragmented and noisy (9,887 AMR entities, 6 of the top 18 topics are fillers like \emph{still, little, then, down, particular, much}, and SenticNet scored \emph{``body''} as rage, requiring manual hacks); and (4)~flat bags drop directed edges, hiding which VR cue drove which sensation.
 
-Participants' privacy enforces strict local evaluation. The lab asked us to evaluate local open-weight extractors, specifically \texttt{KGGen}~\cite{mo2025kggen}, alongside an optional tailored pipeline. We ran both under identical local settings across all 38 paired participants and compared them against \texttt{Text2AMR2FRED} on extraction quality, human precision, Study-4 insights, and equal-dimension downstream ML, alongside an offline per-interview KG viewer.
+Participant privacy enforces strict local execution. The lab asked us to evaluate local open-weight extractors, specifically \texttt{KGGen}~\cite{mo2025kggen}, alongside an optional tailored pipeline. We ran both under identical local settings across all 38 paired participants and compared them against \texttt{Text2AMR2FRED} on extraction quality, human precision, Study-4 insights, and equal-dimension downstream ML, plus an offline per-interview KG viewer.
 
-\section{Dataset and evaluated systems}
-\subsection{Study 4 cohort and preprocessing}
-The corpus contains 39 participant folders (\texttt{VM05}--\texttt{VM43}), transcribed offline with Whisper~\texttt{small}~\cite{radford2023whisper} and diarised with \texttt{pyannote.audio}~\cite{bredin2020pyannote}. Because speaker IDs flip across files, we follow the lab's heuristic: the earliest speaker is the experimenter, and the remaining speaker with the longest speech duration is the participant.
+\section{Dataset and Evaluated Systems}
+\subsection{Study 4 Cohort and Preprocessing}
+The corpus has 39 participant folders (\texttt{VM05}--\texttt{VM43}), transcribed offline with Whisper~\texttt{small}~\cite{radford2023whisper} and diarised with \texttt{pyannote.audio}~\cite{bredin2020pyannote}. Since speaker IDs flip per file, we keep the lab's heuristic: the earliest speaker is the experimenter, and the remaining speaker with the longest speech duration is the participant.
 
-Three single-speaker recordings cannot be split (\texttt{VM31}'s two files, \texttt{VM33-1-Sync-2.WAV}), leaving 77 valid interviews across 38 paired participants (21 Sync-first, 17 Async-first). Participant \texttt{VM19} also has a 4-relation split fragment (\texttt{VM19-2-Sync\_2.WAV}) beside their main Sync interview (63 relations). Extraction metrics use all 77 interviews; paired and ML evaluations keep the primary session per \texttt{(VM, condition)}, giving 76 aligned 1-to-1 sessions (38 Sync, 38 Async).
+Three single-speaker files cannot be split (\texttt{VM31} both, \texttt{VM33-1-Sync-2.WAV}), leaving 77 valid interviews across 38 paired participants (21 Sync-first, 17 Async-first). Participant \texttt{VM19} has a 4-relation fragment (\texttt{VM19-2-Sync\_2.WAV}) beside their main Sync session (63 relations). Extraction uses all 77 interviews; paired and ML evaluations keep the primary session per \texttt{(VM, condition)}, giving 76 aligned 1-to-1 sessions (38 Sync, 38 Async).
 
-% Table 1 and Fig. 1 placed on Page 1 so they land cleanly at the top of Page 2.
+% Table I and Figure 1 placed on Page 1 so they land cleanly at the top of Page 2.
 \begin{table*}[t]
 \centering
 \caption{Full-cohort extraction benchmark across all 77 valid interviews (38 paired participants; \texttt{gpt-oss:20b} held constant for both LLM extractors). \texttt{LLM-clean} uses \texttt{all-MiniLM-L6-v2} (0.78/0.80) with the antonym guard. \emph{Int.\ leak} counts edges mentioning the interviewer/experimenter.}
 \label{tab:benchmark38}
 \scriptsize
-\setlength{\tabcolsep}{4.8pt}
+\setlength{\tabcolsep}{4.6pt}
 \begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
-{\sffamily\bfseries System (38 VMs / 77 int.)} & {\sffamily\bfseries Rel / int} & {\sffamily\bfseries Unique ents} & {\sffamily\bfseries Shared ($\ge$2 VMs)} & {\sffamily\bfseries Preds / int} & {\sffamily\bfseries Grounding} & {\sffamily\bfseries Failed blk} & {\sffamily\bfseries Negation} & {\sffamily\bfseries Multi-seg} & {\sffamily\bfseries Int.\ leak} & {\sffamily\bfseries Time / int} \\
+System (38 VMs / 77 int.) & Rel / int & Unique ents & Shared ($\ge$2 VMs) & Preds / int & Grounding & Failed blk & Negation & Multi-seg & Int.\ leak & Time / int \\
 \midrule
 \texttt{Text2AMR2FRED} & $267.9 \pm 135.0$ & 9,887 & 25.5\% & 84.8 & 100.0\% & 0.05\% & n/a & 0.0\% & n/a & --- \\
 \texttt{KGGen} (\texttt{gpt-oss:20b}) & $158.9 \pm 56.3$ & 2,512 & 27.6\% & 66.6 & n/a & 0.00\% & n/a & 0.0\% & 28.7\% & 445.7\,s \\
@@ -124,126 +63,109 @@ Three single-speaker recordings cannot be split (\texttt{VM31}'s two files, \tex
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth, trim=0 0 0 28pt, clip]{figures/03_canonicalize_ablation.png}
+\includegraphics[width=0.70\textwidth, trim=0 0 0 28pt, clip]{figures/03_canonicalize_ablation.png}
 \caption{Canonicalization ablation on all 77 raw LLM graphs (6,539 relations). Left: cross-VM entity overlap vs.\ threshold (\texttt{all-MiniLM-L6-v2} leads \texttt{all-mpnet-base-v2}). Right: zero core-verb collisions everywhere; tightening to 0.85 still leaves 6 antonym merges, while the guard at 0.78/0.80 hits 0 for both encoders (stars overlap at $y=0$) at 28.0\% overlap.}
+\vspace{-3mm}
 \label{fig:ablation}
 \end{figure*}
 
-\subsection{Existing baseline and local-LLM candidates}
-The \textbf{existing baseline \texttt{Text2AMR2FRED}} parses each participant turn independently via Abstract Meaning Representation~\cite{banarescu2013amr} into RDF/OWL, dropping experimenter turns so questions do not pollute word bags.
+\subsection{Existing Baseline and Local-LLM Candidates}
+The \textbf{existing baseline} (\texttt{Text2AMR2FRED}) parses each participant turn alone via Abstract Meaning Representation~\cite{banarescu2013amr} into RDF/OWL, dropping experimenter turns so questions do not pollute word bags.
 
-The \textbf{off-the-shelf local extractor \texttt{KGGen}} used \texttt{kg-gen 0.4.0}~\cite{mo2025kggen} via DSPy~3.5 on local Ollama with identical blocks and model settings. Raw \texttt{user}/\texttt{assistant} roles yielded meta-triples (\texttt{assistant $\to$ responds to $\to$ user}), fixed by formatting blocks as \texttt{Interviewer:} and \texttt{Participant:} with a one-sentence VR-meditation context. We chose \texttt{KGGen} over \texttt{AutoSchemaKG}~\cite{bai2025autoschemakg} because \texttt{KGGen} handles dialogue and local Ollama natively, whereas \texttt{AutoSchemaKG} is better suited for web-scale prose on GPU vLLM clusters with 3--4 passes per chunk.
+The \textbf{off-the-shelf local extractor} (\texttt{KGGen}) ran \texttt{kg-gen 0.4.0}~\cite{mo2025kggen} via DSPy~3.5 on local Ollama with identical blocks and model settings. Raw \texttt{user}/\texttt{assistant} roles yielded meta-triples (\texttt{assistant $\to$ responds to $\to$ user}), fixed by formatting blocks as \texttt{Interviewer:} and \texttt{Participant:} with a one-sentence VR-meditation context. We preferred \texttt{KGGen} over \texttt{AutoSchemaKG}~\cite{bai2025autoschemakg} because \texttt{KGGen} supports dialogue on local Ollama natively, whereas \texttt{AutoSchemaKG} targets web-scale prose on GPU vLLM clusters (3--4 passes/chunk).
 
-Our \textbf{tailored extractor} is designed around \texttt{Text2AMR2FRED}'s four failure modes:
-\begin{itemize}
-  \item \textbf{Context-aware prompting}, which passes the preceding experimenter turn as read-only context so short replies stay anchored.
-  \item \textbf{Structured labels}, which tag each triple with \emph{polarity} (affirmed or negated), \emph{modality} (stated or uncertain/hypothetical), and one of six experiential \emph{domains}: \emph{bodily self, vestibular motion, visual environment, affect/emotion, cognition/meditation, audio guidance}, plus \emph{other}.
-  \item \textbf{Quote verification}, which requires verbatim transcript quotes and drops any triple whose quote is not literally present.
-  \item \textbf{Guarded entity merging}, which merges duplicate phrasings across the corpus while blocking antonyms from collapsing together.
-\end{itemize}
+Our \textbf{tailored extractor} addresses \texttt{Text2AMR2FRED}'s four failure modes via context-aware prompting, structured polarity/modality/domain labels, verbatim quote verification, and antonym-guarded entity merging (Section~\ref{sec:method}).
 
 \section{Method}
-All inference and graph inspection run strictly offline on a 24\,GB M4 Pro laptop via local Ollama. The pipeline is model-agnostic; every run below uses \texttt{gpt-oss:20b} (MXFP4) under identical decoding settings.
+\label{sec:method}
+All inference and graph inspection run strictly offline on a 24\,GB M4 Pro laptop via local Ollama. The pipeline is model-agnostic; every run uses \texttt{gpt-oss:20b} (MXFP4) under identical decoding settings.
 
-\subsection{Context-aware extraction and quote verification}
-We reconstruct chronological dialogue and group consecutive participant turns into blocks of at most 4 segments ($\le$2,400 chars), passing the preceding experimenter turn ($\le$800 chars) and prior participant segment as read-only context so pronouns resolve without extracting interviewer prompts.
+\subsection{Context-Aware Extraction and Quote Verification}
+We reconstruct chronological dialogue and group consecutive participant turns into blocks of at most 4 segments ($\le$2,400 chars), attaching the preceding experimenter turn ($\le$800 chars) and prior participant segment as read-only context so pronouns resolve without extracting interviewer prompts.
 
-A strict Pydantic JSON schema enforces atomic \texttt{(subject, predicate, object)} triples (splitting compound \emph{``A and B''} phrases and allowing non-participant causal subjects such as \emph{platform motion}), explicit polarity (banning embedded negation words), modality, an optional qualifier (a short modifier for timing or condition, like \emph{``at the start''}), one of the six study domains, and verbatim quotes with segment IDs to drop hallucinations.
+A strict Pydantic JSON schema enforces atomic \texttt{(subject, predicate, object)} triples (splitting compound \emph{``A and B''} phrases and allowing non-participant causal subjects like \emph{platform motion}), explicit \emph{polarity} (affirmed/negated, banning embedded negation words), \emph{modality} (stated/hypothetical), an optional \emph{qualifier} (a short timing or condition modifier such as \emph{``at the start''}), one of six experiential \emph{domains} (\emph{bodily self, vestibular motion, visual environment, affect/emotion, cognition/meditation, audio guidance}, plus \emph{other}), and verbatim quotes with segment IDs to drop hallucinations.
 
-We fix \texttt{temperature = 0.0} for deterministic runs. Because \texttt{gpt-oss:20b} is a thinking model whose reasoning counts toward the output cap, we set \texttt{max\_tokens = 4096} and \texttt{reasoning\_effort = "low"} with one retry per block, achieving 0 failed blocks across all 77 interviews for both extractors (3,677 blocks in \texttt{KGGen}).
+We fix \texttt{temperature = 0.0} for deterministic runs. Since \texttt{gpt-oss:20b} is a thinking model whose reasoning counts toward the output cap, setting \texttt{max\_tokens = 4096} and \texttt{reasoning\_effort = "low"} (one retry/block) achieved 0 failed blocks across all 77 interviews for both extractors (3,677 blocks in \texttt{KGGen}).
 
-% Figs. 2 and 3 placed on Page 2 so they land cleanly at the top of Page 3.
+% Figures 2 and 3 placed on Page 2 so they land cleanly at the top of Page 3.
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.85\textwidth, trim=0 0 0 30pt, clip]{figures/04_obe_construct_polarity.png}
-\caption{Polarity breakdown across 8 themes adapted from the lab's probes (38 paired participants, 76 primary sessions). Left: affirmed vs.\ negated LLM mentions (37\% negated on heaviness). Right: unique participants comparing negation-blind \texttt{Text2AMR2FRED} against polarity-aware LLM counts (affirmed $\ge 1\times$ vs.\ negated-only).}
+\includegraphics[width=0.70\textwidth, trim=0 0 0 30pt, clip]{figures/04_obe_construct_polarity.png}
+\caption{Polarity breakdown across 8 themes adapted from the lab's probes (38 paired VMs, 76 primary sessions). Left: affirmed vs.\ negated LLM mentions (37\% negated on heaviness). Right: unique VMs in negation-blind \texttt{Text2AMR2FRED} vs.\ polarity-aware LLM (affirmed $\ge 1\times$ vs.\ negated-only).}
+\vspace{-3mm}
 \label{fig:polarity}
 \end{figure*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.86\textwidth, trim=0 0 0 30pt, clip]{figures/05_causal_stimulus_experience_map.png}
+\includegraphics[width=0.71\textwidth, trim=0 0 0 30pt, clip]{figures/05_causal_stimulus_experience_map.png}
 \caption{Cohort stimulus-to-experience causal map across 481 non-participant edges (\texttt{subject $\ne$ "participant"}, 38 paired participants). Left: unique participants and affirmed edge counts linking VR stimulus categories to outcomes. Right: Sync vs.\ Async affirmed edges for the top pathways, contrasting platform-driven embodiment in Sync against visual-scene links in Async.}
+\vspace{-3mm}
 \label{fig:causal}
 \end{figure*}
 
-A deterministic verifier checks that each quote appears verbatim in its cited segment (modulo whitespace and smart quotes), dropping 3.4\% of triples as ungrounded. We built a single-file offline HTML viewer with pan/zoom, node/edge filtering, quote-weighted edges, timeline/citation sorting, and a JSON-exportable human review of each relation (\emph{Supported}, \emph{Needs fix}, or \emph{Unsupported}).
+A deterministic verifier checks that each quote appears verbatim in its cited segment (modulo whitespace and smart quotes), dropping 3.4\% as ungrounded. We built a single-file offline HTML viewer with pan/zoom, node/edge filtering, quote-weighted edges, timeline/citation sorting, and JSON human review (\emph{Supported}, \emph{Needs fix}, \emph{Unsupported}).
 
-\subsection{Corpus canonicalization with antonym guard}
-Block extraction leaves 8.4\% duplicate edges and lexical variants (\emph{felt}/\emph{feeling}, \emph{the lake}/\emph{lake}). Post-processing re-runs from cached raw JSON in $\sim$10\,s through four stages:
-\begin{enumerate}
-  \item Leaked negation strings (\emph{didn't feel, nothing different}) move into \emph{negated} polarity.
-  \item We strip determiners, singularize head nouns while protecting paired plurals (\emph{eyes, legs, feet}), and lemmatize verbs with overrides for WordNet homograph bugs (\texttt{lemmatize("felt", "v")} returns \emph{``felt''}, as in wool).
-  \item We apply \textbf{guarded embedding clustering}: we encode terms with \texttt{all-MiniLM-L6-v2}~\cite{reimers2019sbert} and apply frequency-ordered greedy cosine merging at 0.78 (entities) and 0.80 (predicates). To prevent \emph{distributional antonym collapse} caught in ablation (merging \emph{connected}/\emph{disconnected body}, \emph{safe}/\emph{unsafe}, \emph{warmer}/\emph{colder}), a cluster-member guard blocks merges across lexical opposites and negation prefixes (\texttt{un-}, \texttt{dis-}, \texttt{non-}, \texttt{in-}).
-  \item We \textbf{deduplicate edges} by merging identical triples sharing polarity and modality per interview, keeping all quotes and counts.
-\end{enumerate}
+\subsection{Corpus Canonicalization with Antonym Guard}
+Block extraction leaves 8.4\% duplicate edges and lexical variants (\emph{felt}/\emph{feeling}, \emph{the lake}/\emph{lake}). Post-processing re-runs from cached raw JSON in $\sim$10\,s through four stages: (1)~leaked negation strings (\emph{didn't feel, nothing different}) fold into \emph{negated} polarity; (2)~we strip determiners, singularize head nouns while protecting paired plurals (\emph{eyes, legs, feet}), and lemmatize verbs with overrides for WordNet homograph bugs (\texttt{lemmatize("felt", "v")} returns \emph{``felt''}, as in wool); (3)~\textbf{guarded embedding clustering} encodes terms with \texttt{all-MiniLM-L6-v2}~\cite{reimers2019sbert} and runs frequency-ordered greedy cosine merging at 0.78 (entities) and 0.80 (predicates), with a cluster-member guard blocking merges across lexical opposites and negation prefixes (\texttt{un-}, \texttt{dis-}, \texttt{non-}, \texttt{in-}) to stop \emph{distributional antonym collapse} (\emph{connected}/\emph{disconnected body}, \emph{safe}/\emph{unsafe}, \emph{warmer}/\emph{colder}); and (4)~\textbf{edge deduplication} merges identical triples sharing polarity and modality per interview, retaining all quotes and counts.
 
-\section{Experimental evaluation}
-\subsection{Full-cohort extraction benchmark and human audit}
+% Section IV begins on Page 3.
+\section{Experimental Evaluation}
+\label{sec:eval}
+\subsection{Full-Cohort Extraction Benchmark and Human Audit}
 Table~\ref{tab:benchmark38} compares all four stages across the 77 interviews. Relative to \texttt{Text2AMR2FRED}, \texttt{LLM-clean} cuts entities by 4.6$\times$ and predicates by 3.5$\times$ while lifting cross-VM overlap from 25.5\% to 28.0\%. Canonicalization alone cuts raw entities by 28.7\%, removes all 8.4\% duplicates, raises multi-segment edges from 2.9\% to 10.8\%, and lifts cross-VM overlap from 18.8\% to 28.0\%.
 
-Running \texttt{KGGen} across all 77 interviews clarifies its trade-offs. Despite zero failed blocks and compact entities, three structural issues emerge:
-\begin{itemize}
-  \item \textbf{Interviewer speech bleeds heavily} into \texttt{KGGen}'s output, with 28.7\% of its triples mentioning the interviewer compared to 0.07\% in \texttt{LLM-clean} (410$\times$ cleaner). Across the 76 primary sessions, 58.2\% of \texttt{KGGen}'s non-participant edges are interviewer prompts and only 8.8\% are clean VR stimulus-to-outcome links, which explains its lower star ratio (share of edges with subject \texttt{participant}: 0.535 vs.\ 0.920; Appendix Fig.~\ref{fig:kggen38}).
-  \item The bare triples \textbf{lack polarity handling and textual grounding}, leaving 6.1\% raw negation strings in the text, 43 non-participant self-loops (vs.\ 7), and zero quote spans.
-  \item The two-stage calls also introduce \textbf{higher latency and wider predicate spread}, running 63\% slower ($\sim$9.5\,h vs.\ 5.8\,h total) while generating 2.7$\times$ more unique predicates.
-\end{itemize}
-
-% Fig. 4 placed on Page 3 so it lands cleanly at the top of Page 4.
+% Figure 4 placed on Page 3 so it lands cleanly at the top of Page 4.
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth, trim=0 0 0 28pt, clip]{figures/06_downstream_ml_benchmark.png}
+\includegraphics[width=0.71\textwidth, trim=0 0 0 28pt, clip]{figures/06_downstream_ml_benchmark.png}
 \caption{Equal-dimension downstream ML benchmark on the identical 76 primary sessions (9 vs.\ 9 for classification, 8 vs.\ 8 for clustering). Left: 5-fold grouped nested-CV L2 Logistic Regression (raw vs.\ within-subject pair-centered). Right: K-Means ($k \in \{2,3,4\}$) silhouette, 200$\times$ bootstrap ARI, and K-Means vs.\ GMM agreement.}
+\vspace{-3mm}
 \label{fig:downstream}
 \end{figure*}
 
-In a human precision audit of 101 chronological edges from \texttt{LLM-clean} across two diverse interviews (all 51 in \texttt{VM18-1-Async}; first 50 in \texttt{VM42-2-Sync}), grading in the viewer yielded 87.1\% \emph{Supported}, 7.9\% \emph{Needs fix}, and 5.0\% \emph{Unsupported}, for 95.0\% lenient precision.
+Running \texttt{KGGen} on all 77 interviews clarifies its trade-offs. Despite zero failed blocks and compact entities, three issues emerge: (1)~\textbf{interviewer bleed}: 28.7\% of \texttt{KGGen} triples mention the interviewer vs.\ 0.07\% in \texttt{LLM-clean} (410$\times$ cleaner); across the 76 primary sessions, 58.2\% of its non-participant edges are interviewer prompts and only 8.8\% are clean VR stimulus-to-outcome links, explaining its lower star ratio (share with subject \texttt{participant}: 0.535 vs.\ 0.920; Appendix Fig.~\ref{fig:kggen38}); (2)~\textbf{no polarity or grounding}: bare triples leave 6.1\% raw negation strings, 43 non-participant self-loops (vs.\ 7), and zero quotes; and (3)~\textbf{latency and predicate spread}: two-stage calls run 63\% slower ($\sim$9.5\,h vs.\ 5.8\,h) with 2.7$\times$ more unique predicates.
 
-\subsection{Canonicalization ablation}
-Figure~\ref{fig:ablation} sweeps surface cleanup and two encoders (\texttt{all-MiniLM-L6-v2}, \texttt{all-mpnet-base-v2}) across cosine 0.70--0.85 on all 6,539 raw relations. Core sensory verbs (\emph{feel, see, hear, think, cause}) had zero collisions everywhere, whereas unguarded clustering merged opposite-pole entities heavily: 26 collisions at 0.70, 12 at 0.78/0.80 in MiniLM (13 in MPNet), and 6 still remaining at 0.85 where overlap falls to 23.3\%. The antonym guard drops collisions to 0 while retaining MiniLM's 28.0\% overlap (vs.\ MPNet's 25.4\%).
+In a human precision audit of 101 chronological edges from \texttt{LLM-clean} across two diverse interviews (all 51 in \texttt{VM18-1-Async}; first 50 in \texttt{VM42-2-Sync}), viewer grading gave 87.1\% \emph{Supported}, 7.9\% \emph{Needs fix}, and 5.0\% \emph{Unsupported}, for 95.0\% lenient precision.
 
-\subsection{Findings: polarity distortion and causal map}
+\subsection{Canonicalization Ablation}
+Figure~\ref{fig:ablation} sweeps surface cleanup and two encoders (\texttt{all-MiniLM-L6-v2}, \texttt{all-mpnet-base-v2}) over cosine 0.70--0.85 on all 6,539 raw relations. Core sensory verbs (\emph{feel, see, hear, think, cause}) had zero collisions everywhere, whereas unguarded clustering merged opposite-pole entities (26 collisions at 0.70, 12 at 0.78/0.80 in MiniLM, 13 in MPNet, and 6 still at 0.85 where overlap drops to 23.3\%). The antonym guard hits 0 collisions while keeping MiniLM's 28.0\% overlap (vs.\ MPNet's 25.4\%).
+
+\subsection{Findings: Polarity Distortion and Causal Map}
 Overall, 18.7\% of canonical claims are denials, concentrated unevenly across constructs (Fig.~\ref{fig:polarity}): 37.3\% on \emph{Heaviness / numbness / thermal}, 21.7\% on \emph{Embodiment}, 21.4\% on \emph{Discomfort}, 19.1\% on \emph{Disembodiment}, and 18.4\% on \emph{Floating}, vs.\ 4.5\% on \emph{Calm}.
 
-Ignoring polarity skews counts and Sync\,$-$\,Async contrasts (paired Cohen's $d_z$, Wilcoxon $p$). On heaviness, \texttt{Text2AMR2FRED} flags 32 VMs and \texttt{KGGen} flags all 38 (272 mentions; Appendix Fig.~\ref{fig:kggen38}), whereas 8 of 33 VMs mentioning heaviness in our pipeline \emph{only deny it} (25 affirmed: +28\% inflation in AMR, +52\% in \texttt{KGGen}). Negation-blind heaviness counts induce a spurious Async trend ($d_z = -0.14$, $p = 0.078$) that vanishes with polarity ($d_z = +0.07$, $p = 0.662$; 24 Async vs.\ 14 Sync denials). Likewise, polarity flips \emph{Discomfort}'s sign ($d_z = -0.07 \to +0.20$) and sharpens Sync's \emph{Calm} edge ($d_z = +0.31$, $p = 0.090 \to d_z = +0.36$, $p = 0.054$). On \emph{Vestibular motion}, our LLM captures all 38 affirming VMs vs.\ 31 in AMR, which splits phrases like \emph{``up and down''}.
+Ignoring polarity skews counts and Sync\,$-$\,Async contrasts (paired Cohen's $d_z$, Wilcoxon $p$). On heaviness, AMR flags 32 VMs and \texttt{KGGen} flags all 38 (272 mentions; Appendix Fig.~\ref{fig:kggen38}), whereas 8 of 33 VMs mentioning heaviness in our pipeline \emph{only deny it} (25 affirmed: +28\% inflation in AMR, +52\% in \texttt{KGGen}). Negation-blind heaviness counts induce a spurious Async trend ($d_z = -0.14$, $p = 0.078$) that vanishes with polarity ($d_z = +0.07$, $p = 0.662$; 24 Async vs.\ 14 Sync denials). Polarity also flips \emph{Discomfort}'s sign ($d_z = -0.07 \to +0.20$) and sharpens Sync's \emph{Calm} edge ($d_z = +0.31$, $p = 0.090 \to d_z = +0.36$, $p = 0.054$). On \emph{Vestibular motion}, our LLM captures all 38 affirming VMs vs.\ 31 in AMR, which splits phrases like \emph{``up and down''}.
 
-Figure~\ref{fig:causal} maps all 481 non-participant edges (8.3\% of edges; top predicates: \emph{cause} 116, \emph{be} 91, \emph{feel} 35, \emph{move} 23), where 48.2\% link a VR stimulus directly to an outcome (5.5$\times$ \texttt{KGGen}'s 8.8\%). Platform motion driving embodiment/motion dominates (24 VMs; 24 Sync vs.\ 14 Async affirmed), whereas visual scenery links more often in Async to embodiment (13 vs.\ 9), calm (9 vs.\ 6), and floating (8 vs.\ 4), and narrator voice supports focus (9 VMs).
+Figure~\ref{fig:causal} maps 481 non-participant edges (8.3\%; top predicates: \emph{cause} 116, \emph{be} 91, \emph{feel} 35, \emph{move} 23), where 48.2\% link a VR stimulus to an outcome (5.5$\times$ \texttt{KGGen}'s 8.8\%). Platform motion driving embodiment/motion dominates (24 VMs; 24 Sync vs.\ 14 Async), while visual scenery links more in Async to embodiment (13 vs.\ 9), calm (9 vs.\ 6), and floating (8 vs.\ 4), and voice supports focus (9 VMs).
 
-\subsection{Equal-dimension downstream ML benchmark}
-On the identical 76 primary sessions, we compared the lab's \texttt{AMR-Compact} (6 features) and \texttt{AMR-Full} (71 WordNet/SenticNet columns) against dimension-matched LLM vectors:
-\begin{itemize}
-  \item For \textbf{classification}, \texttt{LLM-NoPol (9)} uses unsigned shares \mbox{$(\text{aff}+\text{neg})/n$} across the 6 domains plus hypothetical, qualifier, and non-star rates; \texttt{LLM-Polarity (9)} swaps only the 6 shares for signed balances \mbox{$(\text{aff}-\text{neg})/n$}.
-  \item For \textbf{clustering}, \texttt{LLM-NoPol (8)} uses 6 domain totals plus hypothetical and non-star rates; \texttt{LLM-Polarity (8)} uses 6 signed balances plus negation and non-star rates.
-\end{itemize}
+\subsection{Equal-Dimension Downstream ML Benchmark}
+On the 76 primary sessions, we compared the lab's \texttt{AMR-Compact} (6 features) and \texttt{AMR-Full} (71 WordNet/SenticNet columns) against dimension-matched LLM vectors. For \textbf{classification} (9 vs.\ 9), \texttt{LLM-NoPol} uses unsigned shares \mbox{$(\text{aff}+\text{neg})/n$} across the 6 domains plus hypothetical, qualifier, and non-star rates; \texttt{LLM-Polarity} swaps only the 6 shares for signed balances \mbox{$(\text{aff}-\text{neg})/n$}. For \textbf{clustering} (8 vs.\ 8), \texttt{LLM-NoPol} pairs 6 totals with hypothetical and non-star rates; \texttt{LLM-Polarity} pairs 6 balances with negation and non-star rates.
 
-\textbf{Sync vs.\ Async classification.} We trained L2 Logistic Regression~\cite{pedregosa2011sklearn} with 5-fold participant-grouped CV (inner 4-fold loop over $C \in \{0.01, 0.05, 0.1, 0.5, 1, 5, 10\}$, fold-internal z-scoring), testing raw features and unlabeled within-subject centering (subtracting each participant's two-session mean) with 5,000 sign-flip permutations. In Fig.~\ref{fig:downstream} (left), raw features stay near chance for \texttt{AMR-Compact} (46.1\%, 0.457 AUC), \texttt{AMR-Full} (42.1\%, 0.468), and \texttt{LLM-NoPol} (51.3\%, 0.483), while \texttt{LLM-Polarity (9)} reaches 55.3\% (0.576 AUC). With within-subject centering, \texttt{LLM-Polarity (9)} reaches 63.2\% pair accuracy (0.659 AUC) vs.\ \texttt{LLM-NoPol (9)} (55.3\%, 0.502), \texttt{AMR-Compact} (52.6\%, 0.432), and \texttt{AMR-Full} (50.0\%, 0.434); affirmed-only shares at $d=9$ drop to 0.528 AUC, isolating the signed contrast. Matching Study~4 questionnaires, the permutation test ($p = 0.215$) and 9 paired tests (0 surviving Benjamini--Hochberg FDR~\cite{benjamini1995fdr}; top exploratory effect: affective net balance, $d_z = +0.41$, Wilcoxon $p = 0.032$, vs.\ 0 below $p = 0.05$ in \texttt{LLM-NoPol}) confirm subtle Sync/Async differences at $n = 38$.
+\textbf{Sync vs.\ Async classification.} We trained L2 Logistic Regression~\cite{pedregosa2011sklearn} with 5-fold participant-grouped CV (inner 4-fold loop over $C \in \{0.01, 0.05, 0.1, 0.5, 1, 5, 10\}$, fold-internal z-scoring), testing raw features and unlabeled within-subject centering (subtracting each VM's two-session mean) with 5,000 sign-flip permutations. In Fig.~\ref{fig:downstream} (left), raw features stay near chance for \texttt{AMR-Compact} (46.1\%, 0.457 AUC), \texttt{AMR-Full} (42.1\%, 0.468), and \texttt{LLM-NoPol} (51.3\%, 0.483), while \texttt{LLM-Polarity} reaches 55.3\% (0.576 AUC). With centering, \texttt{LLM-Polarity} hits 63.2\% pair accuracy (0.659 AUC) vs.\ \texttt{LLM-NoPol} (55.3\%, 0.502), \texttt{AMR-Compact} (52.6\%, 0.432), and \texttt{AMR-Full} (50.0\%, 0.434); affirmed-only shares at $d=9$ drop to 0.528 AUC, isolating the signed contrast. Matching Study~4 questionnaires, permutation testing ($p = 0.215$) and 9 paired tests (0 Benjamini--Hochberg FDR~\cite{benjamini1995fdr}; top exploratory effect: affective net balance, $d_z = +0.41$, $p = 0.032$, vs.\ 0 below 0.05 in \texttt{LLM-NoPol}) confirm subtle Sync/Async differences at $n = 38$.
 
-\textbf{Clustering stability.} Running K-Means over $k \in \{2, 3, 4\}$ (best silhouette) with 200$\times$ 80\% bootstrap Adjusted Rand Index (ARI)~\cite{hubert1985ari}, GMM agreement, and 2D PCA variance (Fig.~\ref{fig:downstream}, right), \texttt{LLM-Polarity (8)} recovers two stable clusters ($k=2$, sil.\ 0.174, ARI 0.857 $\pm$ 0.157, GMM 0.618, 2D PCA 42.2\%; Appendix Fig.~\ref{fig:pca}). It nearly doubles \texttt{AMR-Compact} (0.457 ARI, 0.198 GMM), beats \texttt{LLM-NoPol (8)} (0.506) and an unsigned-total plus negation control (0.581), and matches 71-dim \texttt{AMR-Full} (0.856) with 9$\times$ fewer features and nearly twice its 2D PCA variance (23.4\%). Clusters are condition-independent (Fisher $p = 1.0$), reflecting individual reporting styles.
+\textbf{Clustering stability.} Running K-Means over $k \in \{2, 3, 4\}$ (best silhouette) with 200$\times$ 80\% bootstrap Adjusted Rand Index (ARI)~\cite{hubert1985ari}, GMM agreement, and 2D PCA variance (Fig.~\ref{fig:downstream}, right), \texttt{LLM-Polarity} finds two stable clusters ($k=2$, sil.\ 0.174, ARI 0.857 $\pm$ 0.157, GMM 0.618, 2D PCA 42.2\%; Appendix Fig.~\ref{fig:pca}). It nearly doubles \texttt{AMR-Compact} (0.457, GMM 0.198), beats \texttt{LLM-NoPol} (0.506) and a total+negation control (0.581), and matches 71-dim \texttt{AMR-Full} (0.856) with 9$\times$ fewer features and nearly twice its 2D PCA variance (23.4\%), independent of condition (Fisher $p = 1.0$).
 
-\section{Error analysis, limitations, and conclusion}
-Manual review of the 101 audited edges isolated four error modes: (1)~\textbf{diarization bleed}, where Whisper~\texttt{small} and PyAnnote misassign short interviewer phrases to the participant (upgrading to Whisper~\texttt{medium}/\texttt{large-v3} with word alignment like WhisperX~\cite{bain2023whisperx} is the highest-leverage upstream fix); (2)~\textbf{phrasing redundancy} under conservative 0.78 merging to hold collisions at zero; (3)~\textbf{low-salience triples} (\emph{``participant feels the same thing''}) passing quote checks with little signal; and (4)~\textbf{degree negation}, where binary polarity flattens comparative phrasing (\emph{``not as light as before''}) into full negation.
+\section{Error Analysis, Limitations, and Conclusion}
+Manual review of the 101 audited edges isolated four error modes: (1)~\textbf{diarization bleed}, where Whisper~\texttt{small} and PyAnnote misassign short interviewer phrases to the participant (Whisper~\texttt{medium}/\texttt{large-v3} with word alignment like WhisperX~\cite{bain2023whisperx} is the top upstream fix); (2)~\textbf{phrasing redundancy} under 0.78 merging to hold collisions at zero; (3)~\textbf{low-salience triples} (\emph{``participant feels the same thing''}) passing quote checks with little signal; and (4)~\textbf{degree negation}, where binary polarity flattens comparative phrasing (\emph{``not as light as before''}). Two limitations remain: our audit covers 101 edges across two interviews without gold recall labels, and runs used one 20B model on a 24\,GB laptop (larger models drop in easily).
 
-Two limitations remain: our audit covers 101 edges across two interviews without gold recall labels, and all runs used one 20B model on a 24\,GB laptop; scaling to larger models is possible.
-
-\textbf{Conclusion.} Replacing \texttt{Text2AMR2FRED} with a schema-guided, quote-verified local LLM and antonym-guarded canonicalization yields compact, auditable KGs offline. Across all 38 participants, it avoids \texttt{KGGen}'s interviewer bleed, latency, and polarity gaps, removes major negation bias in construct counts, reveals VR causal pathways, and improves equal-dimension clustering and paired classification.
+\textbf{Conclusion.} Replacing AMR with a schema-guided, quote-verified local LLM and antonym-guarded canonicalization yields compact, auditable KGs offline. Across all 38 participants, it avoids \texttt{KGGen}'s interviewer bleed, latency, and polarity gaps, removes major negation bias in construct counts, reveals VR causal pathways, and improves equal-dimension clustering and paired classification.
 
 % Extra pages (outside 4-page report limit).
 \clearpage
 
-\section*{Ethical risks}
+\section*{Ethical Risks}
 
 \bibliographystyle{IEEEtran}
-{\small\bibliography{references}}
+\bibliography{references}
 
 \clearpage
 \onecolumn
 \appendix
 
-\section*{Appendix}
-\subsection*{AI usage}
+\subsection*{AI Usage}
 
-\subsection*{Supporting cohort diagnostics}
-\noindent Figures~\ref{fig:kggen38} and~\ref{fig:pca} provide full-cohort supporting views referenced in Section~4.
+\subsection*{Supporting Cohort Diagnostics}
+\noindent Figures~\ref{fig:kggen38} and~\ref{fig:pca} provide full-cohort supporting views referenced in Section~\ref{sec:eval}.
 
 \begin{figure}[h!]
 \centering
