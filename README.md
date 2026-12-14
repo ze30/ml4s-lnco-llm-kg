@@ -25,7 +25,7 @@ OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama se
 ollama pull <your-model>
 ```
 
-Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR model download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in synthetic dialogue.
+Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
 
 ## Run the local LLM KG pipeline
 
@@ -94,6 +94,10 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 # Appendix Fig. 6: paired contrasts and PCA clusters on cleaned LLM KGs -> data/results/llm_kg/
 .venv/bin/python -m src.analysis.llm_kg_analysis \
   --input-dir data/processed/knowledge_graph_llm_canonical
+
+# Participant-level Study 4 science suite (session-order habituation, Sync/Async, OBE, probing) -> data/results/science/
+.venv/bin/python -m src.science.run
+.venv/bin/python -m src.science.neuro
 ```
 
 ## KG viewer
@@ -110,6 +114,7 @@ Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It 
 - `src/analysis/lnco_insights.py`: cohort stimulus-to-experience causal map and polarity-aware theme comparison against AMR
 - `src/analysis/downstream_benchmark.py`: grouped-CV Logistic Regression and clustering stability comparing `Text2AMR2FRED` vs LLM KGs
 - `src/analysis/llm_kg_analysis.py`: paired Sync/Async, trial-order, crossover, and PCA/K-Means analysis on cleaned LLM graphs
+- `src/science/`: participant-level Study 4 statistical suite (`run.py`, `neuro.py`, `experiments.py`, `lexicon.py`, `stats.py`, `figures.py`, `synthetic.py`) with a built-in output privacy guard
 - `src/text/{knowledge_graph,opinions,sentiment,senticnet_kb}.py`, `src/analysis/*`: upstream baseline pipeline
 - `scripts/run_kggen.py`: local `KGGen` runner with a loopback-only socket guard
 - `viewer/index.html`: offline interactive KG viewer and manual grading interface
