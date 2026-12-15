@@ -25,7 +25,7 @@ OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama se
 ollama pull <your-model>
 ```
 
-Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
+Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. EPFL members wishing to reproduce the full-cohort runs can request access to the dataset by contacting Bruno Herbelin at LNCO (preferred) or the project authors. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
 
 ## Run the local LLM KG pipeline
 
@@ -88,16 +88,16 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 # Figs. 2-3: polarity-aware theme breakdown and causal map -> data/results/lnco_insights/
 .venv/bin/python -m src.analysis.lnco_insights
 
-# Fig. 4: equal-dimension AMR vs LLM classification and clustering -> data/results/downstream_benchmark/
-.venv/bin/python -m src.analysis.downstream_benchmark
-
-# Appendix Fig. 6: paired contrasts and PCA clusters on cleaned LLM KGs -> data/results/llm_kg/
-.venv/bin/python -m src.analysis.llm_kg_analysis \
-  --input-dir data/processed/knowledge_graph_llm_canonical
-
-# Participant-level Study 4 science suite (session-order habituation, Sync/Async, OBE, probing) -> data/results/science/
+# Fig. 4: participant-level Study 4 science suite (session-order habituation, Sync/Async, OBE, probing) -> data/results/science/
 .venv/bin/python -m src.science.run
 .venv/bin/python -m src.science.neuro
+
+# Appendix Fig. 6: equal-dimension AMR vs LLM classification and clustering -> data/results/downstream_benchmark/
+.venv/bin/python -m src.analysis.downstream_benchmark
+
+# Appendix Fig. 7: paired contrasts and PCA clusters on cleaned LLM KGs -> data/results/llm_kg/
+.venv/bin/python -m src.analysis.llm_kg_analysis \
+  --input-dir data/processed/knowledge_graph_llm_canonical
 ```
 
 ## KG viewer
