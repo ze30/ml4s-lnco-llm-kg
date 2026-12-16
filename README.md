@@ -24,13 +24,13 @@ cp configs/config.example.json configs/config.json
 
 Choose a local Ollama model that fits your hardware (see [canirun.ai](https://canirun.ai)) and set `llm.model` in `configs/config.json` to its exact name. The report uses `gpt-oss:20b` (`temperature: 0.0`, `reasoning_effort: "low"`, `max_tokens: 4096`, `block_segments: 4`) on a 24 GB Apple Silicon laptop.
 
-**Terminal 1.** Start the local server and leave this terminal open while you use the pipeline.
+**Terminal 1:** Start the local server and leave this terminal open while you use the pipeline.
 
 ```bash
 OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama serve
 ```
 
-**Terminal 2.** Download the model and run the pipeline commands from the project root. This example uses the model from the report.
+**Terminal 2:** Download the model and run the pipeline commands from the project root. This example uses the model from the report.
 
 ```bash
 ollama pull gpt-oss:20b
