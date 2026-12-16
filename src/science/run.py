@@ -26,7 +26,7 @@ import pandas as pd
 from src.science import LEXICON_VERSION
 from src.science import experiments as E
 from src.science import figures as F
-from src.science.io import load_interviews, participant_table
+from src.science.io import load_interviews, participant_table, write_hypothesis_aggregate
 from src.science.stats import fmt_p
 
 
@@ -277,7 +277,21 @@ def main(argv=None) -> int:
     ap.add_argument("--q-map", default="")
     ap.add_argument("--synthetic", action="store_true", help="label every output as a fictional test run")
     ap.add_argument("--fast", action="store_true", help="fewer permutations (smoke tests only)")
+    ap.add_argument("--sensitivity-only", action="store_true",
+                    help="write only the E1 Firth aggregate, without loading transcripts")
     a = ap.parse_args(argv)
+
+    if a.sensitivity_only:
+        try:
+            interviews, info = load_interviews(a.kg_dir)
+            if info["design_errors"]:
+                raise ValueError("Invalid paired design")
+            sensitivity = E.e1_sensitivity(participant_table(interviews))
+            write_hypothesis_aggregate("e1_sensitivity.csv", sensitivity.to_csv(index=False))
+        except Exception:
+            print("E1 aggregate unavailable. Check local inputs and configuration.", file=sys.stderr)
+            return 1
+        return 0
 
     t0 = time.time()
     rng = np.random.default_rng(SEED)

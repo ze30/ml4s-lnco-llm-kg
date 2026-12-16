@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 import numpy as np
+from scipy.special import expit
 from scipy import stats as st
 
 
@@ -212,43 +213,66 @@ def adjusted_rand(a: np.ndarray, b: np.ndarray) -> float:
 def firth_logit(X: np.ndarray, y: np.ndarray, max_iter: int = 100, tol: float = 1e-8) -> dict[str, Any]:
     """Firth (1993) bias-reduced logistic regression; finite estimates under separation.
 
-    Returns coefficients, Wald SEs from the penalized information, and penalized-likelihood-ratio
+    Returns coefficients, Wald SEs from the Fisher information, and penalized-likelihood-ratio
     p-values per coefficient (Heinze & Schemper 2002), which are preferred to Wald p at small n.
     """
     X = np.asarray(X, float)
     y = np.asarray(y, float)
+    if X.ndim != 2 or y.shape != (X.shape[0],) or not X.size:
+        raise ValueError("Firth regression requires a nonempty design and one outcome per row")
+    if not np.isfinite(X).all() or not np.isin(y, (0, 1)).all():
+        raise ValueError("Firth regression requires finite predictors and binary outcomes")
+    if np.linalg.matrix_rank(X) != X.shape[1]:
+        raise ValueError("Firth regression requires a full-rank design")
 
-    def fit(Xs, fixed_zero=None):
-        b = np.zeros(Xs.shape[1])
+    def state(b):
+        eta = X @ b
+        pr = expit(eta)
+        # expit(-eta) avoids losing small but nonzero weights when pr rounds to 1.
+        weighted = X * np.sqrt(pr * expit(-eta))[:, None]
+        q, r = np.linalg.qr(weighted, mode="reduced")
+        diagonal = np.abs(np.diag(r))
+        if np.any(diagonal == 0):
+            return -np.inf, None, None
+        pll = -np.logaddexp(0, (1 - 2 * y) * eta).sum() + np.log(diagonal).sum()
+        leverage = np.sum(q ** 2, axis=1)
+        residual = np.where(y == 1, expit(-eta), -pr)
+        score = X.T @ (residual + leverage * (0.5 - pr))
+        return pll, r.T @ r, score
+
+    def fit(fixed_zero=None):
+        b = np.zeros(X.shape[1])
+        free = np.ones(X.shape[1], dtype=bool)
         if fixed_zero is not None:
-            b[fixed_zero] = 0.0
-        for _ in range(max_iter):
-            pr = 1 / (1 + np.exp(-Xs @ b))
-            W = pr * (1 - pr)
-            info = Xs.T @ (Xs * W[:, None])
-            inv = np.linalg.pinv(info)
-            h = np.einsum("ij,jk,ik->i", Xs * np.sqrt(W)[:, None], inv, Xs * np.sqrt(W)[:, None])
-            score = Xs.T @ (y - pr + h * (0.5 - pr))
-            step = inv @ score
-            if fixed_zero is not None:
-                step[fixed_zero] = 0
-            mx = np.max(np.abs(step))
-            if mx > 5:
-                step *= 5 / mx
-            b += step
-            if mx < tol:
-                break
-        pr = np.clip(1 / (1 + np.exp(-Xs @ b)), 1e-12, 1 - 1e-12)
-        info = Xs.T @ (Xs * (pr * (1 - pr))[:, None])
-        sign, logdet = np.linalg.slogdet(info)
-        pll = float(np.sum(y * np.log(pr) + (1 - y) * np.log(1 - pr)) + 0.5 * logdet)
-        return b, np.linalg.pinv(info), pll
+            free[fixed_zero] = False
+        restricted = np.ix_(free, free)
+        pll, info, score = state(b)
+        if not free.any():
+            return b, info, pll
 
-    b, cov, pll = fit(X)
-    se = np.sqrt(np.clip(np.diag(cov), 0, None))
+        for _ in range(max_iter):
+            # Only the scoring step is restricted. The leverage and Jeffreys
+            # penalty above always use the complete weighted design.
+            step = np.linalg.solve(info[restricted], score[free])
+            if np.max(np.abs(step)) <= tol:
+                return b, info, pll
+            for _ in range(30):
+                candidate = b.copy()
+                candidate[free] += step
+                next_pll, next_info, next_score = state(candidate)
+                if next_pll >= pll - 8 * np.finfo(float).eps * max(1, abs(pll)):
+                    b, pll, info, score = candidate, next_pll, next_info, next_score
+                    break
+                step *= 0.5
+            else:
+                raise RuntimeError("Firth regression could not find an improving step")
+        raise RuntimeError("Firth regression did not converge")
+
+    b, info, pll = fit()
+    se = np.sqrt(np.diag(np.linalg.inv(info)))
     pvals = []
     for j in range(X.shape[1]):
-        _, _, pll0 = fit(X, fixed_zero=j)
+        _, _, pll0 = fit(fixed_zero=j)
         pvals.append(float(st.chi2.sf(max(0.0, 2 * (pll - pll0)), 1)))
     return {"coef": b, "se": se, "p": np.array(pvals)}
 
