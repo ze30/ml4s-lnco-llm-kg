@@ -4,7 +4,7 @@ EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with t
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)). This project replaces `Text2AMR2FRED` with a local open-weight LLM knowledge-graph pipeline and evaluates it alongside `KGGen`, keeping all participant transcripts strictly on-device.
 
-https://github.com/user-attachments/assets/ca7bdf38-af33-426d-a1b0-5f419e0bb551
+https://github.com/user-attachments/assets/7c761f40-3301-437c-8ae0-29b689c39cc6
 
 *Offline knowledge graph viewer (`viewer/index.html`) running on a built-in synthetic VR-meditation session (no real participant data).*
 
