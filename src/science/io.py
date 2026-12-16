@@ -24,8 +24,6 @@ from src.science.lexicon import (CONSTRUCTS, classify_stimulus, constructs_in, c
 FILENAME_RE = re.compile(r"^(?P<vm>VM\d+)-(?P<order>[12])-(?P<cond>Sync|Async)(?P<suffix>[^.]*)", re.I)
 TRANSCRIPT_RE = re.compile(r"^(?P<audio>.+\.wav)\.(?P<speaker>SPEAKER_\d+|UNKNOWN)\.transcription\.json$", re.I)
 
-# Polarity semantics of the two manipulation-check constructs are mirror images:
-# "did not feel in sync" == noticed mismatch; "no delay" == perceived synchrony.
 NEGATION_MIRROR = {"synchrony_perceived": "mismatch_detected", "mismatch_detected": "synchrony_perceived"}
 
 
@@ -33,22 +31,21 @@ NEGATION_MIRROR = {"synchrony_perceived": "mismatch_detected", "mismatch_detecte
 class Interview:
     vm: str
     filename: str
-    condition: str          # Sync | Async
-    period: int             # 1 | 2
+    condition: str
+    period: int
     fragment: bool
     n_relations: int
     n_participant_segments: int
-    duration_s: float       # last participant evidence/segment end (proxy for interview length)
+    duration_s: float
     relations: list[dict[str, Any]] = field(default_factory=list)
-    # derived
-    affirmed: dict[str, int] = field(default_factory=dict)          # construct -> # stated affirmed relations
+    affirmed: dict[str, int] = field(default_factory=dict)
     negated: dict[str, int] = field(default_factory=dict)
     hypothetical: dict[str, int] = field(default_factory=dict)
     first_affirmed_t: dict[str, float] = field(default_factory=dict)
     first_any_t: dict[str, float] = field(default_factory=dict)
     phases: dict[str, list[str]] = field(default_factory=dict)
-    attributions: list[dict[str, Any]] = field(default_factory=list)  # non-participant edges
-    probe_t: dict[str, float] = field(default_factory=dict)          # construct -> first interviewer mention time
+    attributions: list[dict[str, Any]] = field(default_factory=list)
+    probe_t: dict[str, float] = field(default_factory=dict)
     has_transcript: bool = False
 
 
@@ -83,8 +80,6 @@ def _derive(iv: Interview) -> None:
                 "stimulus": stim, "constructs": hits, "polarity": pol, "modality": mod,
                 "causal": bool(CAUSAL_PREDICATES.search(pred.strip().lower())),
             })
-            # Non-participant edges whose outcome is an experience still count as an experience
-            # report ("platform motion -> cause -> floating" means the participant floated).
             if not hits:
                 continue
         for c in hits:
@@ -134,7 +129,6 @@ def _load_probes(iv: Interview, transcripts_dir: Path) -> None:
     def total(t):
         return sum(s.get("end", 0) - s.get("start", 0) for s in t.get("segments", []))
 
-    # Same rule as src.text.sentiment.identify_participant.
     interviewer = min(labelled, key=lambda s: first_start(labelled[s]))
     others = [s for s in labelled if s != interviewer]
     participant = max(others, key=lambda s: total(labelled[s]))
@@ -184,7 +178,6 @@ def load_interviews(kg_dir: Path, transcripts_dir: Path | None = None) -> tuple[
             _load_probes(iv, transcripts_dir)
         all_iv.append(iv)
 
-    # Primary = non-fragment file per (vm, condition); fall back to the largest if ambiguous.
     grouped: dict[tuple[str, str], list[Interview]] = defaultdict(list)
     for iv in all_iv:
         grouped[(iv.vm, iv.condition)].append(iv)

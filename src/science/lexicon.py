@@ -28,9 +28,9 @@ class Construct:
     label: str
     pattern: re.Pattern
     exclude: re.Pattern | None = None
-    block_seeing: bool = False      # drop matches whose predicate is a seeing verb
-    family: str = "exploratory"     # "confirmatory" | "exploratory" | "manipulation_check"
-    expected: str = ""              # pre-specified direction, documentation only
+    block_seeing: bool = False
+    family: str = "exploratory"
+    expected: str = ""
 
     def matches(self, predicate: str, obj: str) -> bool:
         p, o = predicate.lower().strip(), obj.lower().strip()
@@ -49,7 +49,6 @@ def _rx(s: str) -> re.Pattern:
 
 
 CONSTRUCTS: list[Construct] = [
-    # --- Manipulation check (did participants notice the visuo-vestibular (a)synchrony?) ---
     Construct(
         "mismatch_detected", "Noticed visuo-physical mismatch",
         _rx(r"\b(mismatch\w*|desync\w*|asynchron\w*|out of sync|out of phase|delay\w*|lag\w*|offset|"
@@ -61,7 +60,6 @@ CONSTRUCTS: list[Construct] = [
             r"match\w*)\b"),
         exclude=_rx(r"\b(mismatch\w*|desync\w*|asynchron\w*|out of sync)\b"),
         family="manipulation_check", expected="Sync > Async"),
-    # --- Confirmatory family (Holm) ---
     Construct(
         "floating", "Floating / lightness",
         _rx(r"\b(float\w*|weightless\w*|levitat\w*|lighter|lightness|light(?:\s+body|\s+weight)?$|"
@@ -87,7 +85,6 @@ CONSTRUCTS: list[Construct] = [
         _rx(r"\b(anxi\w*|nervous\w*|fear\w*|afraid|scar(?:ed|y|e)|panic\w*|stress\w*|tense|tension|"
             r"uncomfortable|discomfort|unpleasant|uneas\w*|worr\w*|irritat\w*|annoy\w*|frustrat\w*)\b"),
         family="confirmatory", expected="Async > Sync"),
-    # --- Exploratory constructs ---
     Construct(
         "self_location_shift", "Self-location shift",
         _rx(r"^(be|was|were|feel|felt|locate\w*|float\w*|sit|sat|stand|move\w*|go|went|transport\w*)\b.*"
@@ -160,7 +157,6 @@ CONFIRMATORY = [c.key for c in CONSTRUCTS if c.family == "confirmatory"]
 MANIPULATION = [c.key for c in CONSTRUCTS if c.family == "manipulation_check"]
 
 
-# --- Stimulus taxonomy for subjects of non-participant edges (ordered: specific first) -------
 STIMULI: list[tuple[str, str, re.Pattern]] = [
     ("mismatch", "Visuo-physical mismatch",
      _rx(r"\b(mismatch\w*|desync\w*|asynchron\w*|out of sync|delay\w*|lag\w*|offset|discrepan\w*)\b")),

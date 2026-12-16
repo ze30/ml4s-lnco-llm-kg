@@ -47,7 +47,6 @@ def design_summary(interviews: list[Interview]) -> dict[str, Any]:
     return out
 
 
-# ============================================================================ E1 Sync vs Async
 def e1_sync_async(df: pd.DataFrame, outcome: str = "affirmed") -> pd.DataFrame:
     """Participant-level prevalence contrast per construct (primary: affirmed >= 1 stated claim)."""
     rows = []
@@ -113,7 +112,7 @@ def e1_sensitivity(df: pd.DataFrame) -> pd.DataFrame:
         X = {"sync": np.ones(len(wd))}
         for c in cands:
             diff = (wd[(c, "Sync")] - wd[(c, "Async")]).to_numpy(float)
-            if len(diff) > 1 and np.ptp(diff) > 1e-9:  # must vary, else collinear with the Sync term
+            if len(diff) > 1 and np.ptp(diff) > 1e-9:
                 X[c] = diff
         Xm = pd.DataFrame(X)
         row = {"construct": key, "n_discordant": int(disc.sum()), "covariates": "+".join(Xm.columns)}
@@ -148,7 +147,6 @@ def e1_intensity(df: pd.DataFrame, rng: np.random.Generator) -> pd.DataFrame:
     return res
 
 
-# ============================================================================ E2 Polarity
 def e2_polarity(df: pd.DataFrame, e1_aff: pd.DataFrame, e1_mention: pd.DataFrame) -> pd.DataFrame:
     rows = []
     has_probe = df["probed"].notna().all()
@@ -186,7 +184,6 @@ def e2_polarity(df: pd.DataFrame, e1_aff: pd.DataFrame, e1_mention: pd.DataFrame
     return pd.DataFrame(rows)
 
 
-# ============================================================================ E3 Attributions
 def e3_attributions(interviews: list[Interview]) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Explicit participant-reported attributions: stimulus -> [causal predicate] -> experience."""
     per_vm_cond: dict[tuple[str, str], dict[str, set]] = defaultdict(lambda: defaultdict(set))
@@ -205,7 +202,6 @@ def e3_attributions(interviews: list[Interview]) -> tuple[pd.DataFrame, dict[str
                 kind = ("causal" if a["causal"] else "appraisal") + ("_neg" if a["polarity"] == "negated" else "")
                 per_vm_cond[(iv.vm, iv.condition)][kind].add((a["stimulus"], c))
     vms = sorted({iv.vm for iv in interviews})
-    # Co-mention baseline: stimulus mentioned anywhere (as subject) and construct affirmed anywhere.
     stim_any = defaultdict(set)
     for iv in interviews:
         for a in iv.attributions:
@@ -243,7 +239,6 @@ def e3_attributions(interviews: list[Interview]) -> tuple[pd.DataFrame, dict[str
     return res, dict(totals)
 
 
-# ============================================================================ E4 Manipulation check moderation
 def e4_noticers(df: pd.DataFrame) -> dict[str, Any]:
     """Who noticed the mismatch in Async, and do Sync-Async contrasts differ for them (exploratory)?"""
     w = df[df.construct == "mismatch_detected"].pivot_table(index="vm", columns="condition", values="affirmed")
@@ -262,7 +257,6 @@ def e4_noticers(df: pd.DataFrame) -> dict[str, Any]:
             res[name] = {"n": int(mask.sum()), "sync_only": b, "async_only": c,
                          "risk_diff": (b - c) / mask.sum() if mask.sum() else np.nan,
                          "p_mcnemar": S.mcnemar_exact(b, c)}
-        # Breslow-Day-like check replaced by exact test on discordant pairs between strata
         t = [[res["noticers"]["sync_only"], res["noticers"]["async_only"]],
              [res["non_noticers"]["sync_only"], res["non_noticers"]["async_only"]]]
         res["interaction_fisher_p"] = float(st.fisher_exact(t).pvalue) if np.sum(t) and all(map(sum, t)) else np.nan
@@ -271,7 +265,6 @@ def e4_noticers(df: pd.DataFrame) -> dict[str, Any]:
     return out
 
 
-# ============================================================================ E5 Co-occurrence
 def e5_cooccurrence(df: pd.DataFrame, rng: np.random.Generator, n_null: int = 2000,
                     min_prev: int = 5) -> tuple[pd.DataFrame, list[str]]:
     """Participant-level co-reporting (affirmed in either session) vs curveball null (fixed margins)."""
@@ -301,11 +294,9 @@ def e5_cooccurrence(df: pd.DataFrame, rng: np.random.Generator, n_null: int = 20
     return res.sort_values("p_perm"), keep
 
 
-# ============================================================================ E6 Profiles
 def e6_profiles(df: pd.DataFrame, rng: np.random.Generator, k_max: int = 4, n_null: int = 100,
                 n_boot: int = 100) -> dict[str, Any]:
     M = df.groupby(["vm", "construct"]).affirmed.max().unstack(fill_value=0)
-    # Manipulation-check constructs depend on condition, not on the person: excluded from profiles.
     keep = [c for c in M.columns if 4 <= M[c].sum() <= len(M) - 4 and FAMILY[c] != "manipulation_check"]
     X = M[keep].to_numpy(float)
     fits = {k: S.bernoulli_lca(X, k, rng) for k in range(1, k_max + 1)}
@@ -326,12 +317,10 @@ def e6_profiles(df: pd.DataFrame, rng: np.random.Generator, k_max: int = 4, n_nu
     for _ in range(n_boot):
         idx = rng.choice(len(X), len(X), replace=True)
         fb = S.bernoulli_lca(X[idx], 2, rng, n_starts=8)
-        # Predict classes for all original participants with the bootstrap model.
         th, pi = fb["theta"], fb["pi"]
         lr = X @ np.log(th).T + (1 - X) @ np.log(1 - th).T + np.log(pi)
         aris.append(S.adjusted_rand(labels, lr.argmax(axis=1)))
     sizes = np.bincount(labels, minlength=2)
-    # Length check: are classes just talkativeness?
     seg = df.groupby("vm").n_segments.mean().reindex(M.index).to_numpy(float)
     mw = st.mannwhitneyu(seg[labels == 0], seg[labels == 1]) if sizes.min() > 0 else None
     out["k2"] = {
@@ -343,7 +332,6 @@ def e6_profiles(df: pd.DataFrame, rng: np.random.Generator, k_max: int = 4, n_nu
         "constructs_per_participant_per_class": [float(X[labels == g].sum(axis=1).mean()) if sizes[g] else np.nan
                                                  for g in (0, 1)],
     }
-    # Session-level concordance: does a person's Sync and Async interview land in the same class?
     Mi = df.pivot_table(index=["vm", "condition"], columns="construct", values="affirmed").fillna(0)[keep]
     th, pi = f2["theta"], f2["pi"]
     lr = Mi.to_numpy(float) @ np.log(th).T + (1 - Mi.to_numpy(float)) @ np.log(1 - th).T + np.log(pi)
@@ -359,7 +347,6 @@ def e6_profiles(df: pd.DataFrame, rng: np.random.Generator, k_max: int = 4, n_nu
     return out
 
 
-# ============================================================================ E7 Individual sensitivity
 def _jaccard_dist(a: np.ndarray, b: np.ndarray) -> float:
     u = np.sum((a == 1) | (b == 1))
     return float(1 - np.sum((a == 1) & (b == 1)) / u) if u else 0.0
@@ -375,10 +362,8 @@ def e7_sensitivity(df: pd.DataFrame, rng: np.random.Generator) -> dict[str, Any]
     D = np.array([[_jaccard_dist(Sm[i], Am[j]) for j in range(len(vms))] for i in range(len(vms))])
     within = np.diag(D)
     between = D[~np.eye(len(vms), dtype=bool)]
-    # Participant-level percentile of own distance among own row/column (lower = more self-similar).
     pct = np.array([np.mean(np.concatenate([D[i, np.arange(len(vms)) != i], D[np.arange(len(vms)) != i, i]]) <= D[i, i])
                     for i in range(len(vms))])
-    # Permutation: shuffle Async partners.
     obs = within.mean()
     null = [np.mean(D[np.arange(len(vms)), rng.permutation(len(vms))]) for _ in range(5000)]
     p = (np.sum(np.array(null) <= obs) + 1) / 5001
@@ -394,7 +379,6 @@ def e7_sensitivity(df: pd.DataFrame, rng: np.random.Generator) -> dict[str, Any]
                                                                   values="affirmed").reindex(vms)
     noticed = (notice.Async == 1).to_numpy()
     mw_n = st.mannwhitneyu(within[noticed], within[~noticed]) if noticed.any() and (~noticed).any() else None
-    # Direction of change per construct (sign test across participants).
     delta = Sm - Am
     change = []
     for j, k in enumerate(keys):
@@ -419,7 +403,6 @@ def e7_sensitivity(df: pd.DataFrame, rng: np.random.Generator) -> dict[str, Any]
     }
 
 
-# ============================================================================ E8 Period / order
 def e8_period(df: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for key in [c.key for c in CONSTRUCTS]:
@@ -427,14 +410,10 @@ def e8_period(df: pd.DataFrame) -> pd.DataFrame:
         p1, p2 = w[1].to_numpy(int), w[2].to_numpy(int)
         sync_period = df[df.construct == key].pivot_table(index="vm", columns="condition", values="period")
         sync_first = (sync_period.reindex(w.index)["Sync"] == 1).to_numpy()
-        # Period effect adjusted for condition (Mainland-Gart with roles swapped): among discordant
-        # participants, is "positive in period 1" equally frequent in both sequences once condition is
-        # accounted for? Equivalent Fisher table: sequence x (Sync-only vs Async-only).
         disc = p1 != p2
         pos_sync = np.where(sync_first, p1 == 1, p2 == 1)
         t = [[int(np.sum(disc & sync_first & pos_sync)), int(np.sum(disc & sync_first & ~pos_sync))],
              [int(np.sum(disc & ~sync_first & ~pos_sync)), int(np.sum(disc & ~sync_first & pos_sync))]]
-        # rows: SF, AF ; cols: (period-1 positive, period-2 positive) -> period effect = both rows favour col 0
         n_d = int(disc.sum())
         seq_tab = {"sync_first_p1only": t[0][0], "sync_first_p2only": t[0][1],
                    "async_first_p1only": t[1][0], "async_first_p2only": t[1][1]}
@@ -444,7 +423,6 @@ def e8_period(df: pd.DataFrame) -> pd.DataFrame:
         rows.append({"construct": key, "prev_first": p1.mean(), "prev_second": p2.mean(), "first_only": b,
                      "second_only": c, "rd_first_minus_second": rd, "ci_low": lo, "ci_high": hi,
                      "p_mcnemar": S.mcnemar_exact(b, c), **seq_tab,
-                     # Period effect adjusted for condition: sequence x (Sync-only, Async-only) Fisher test.
                      "p_period_adj_condition": float(st.fisher_exact(
                          [[t[0][0], t[0][1]], [t[1][1], t[1][0]]]).pvalue) if n_d else 1.0})
     res = pd.DataFrame(rows)
@@ -452,7 +430,6 @@ def e8_period(df: pd.DataFrame) -> pd.DataFrame:
     return res
 
 
-# ============================================================================ E9 OBE-like reporters
 def e9_obe_like(df: pd.DataFrame) -> dict[str, Any]:
     core = ["disembodiment", "self_location_shift"]
     w = df[df.construct.isin(core)].groupby(["vm", "condition"]).affirmed.max().unstack()
@@ -487,7 +464,6 @@ def e9_obe_like(df: pd.DataFrame) -> dict[str, Any]:
     return out
 
 
-# ============================================================================ E10 Spontaneous vs prompted
 def e10_probing(df: pd.DataFrame, interviews: list[Interview]) -> dict[str, Any]:
     if not df["probed"].notna().all():
         return {"available": False, "reason": "transcripts not found: probing control skipped"}
@@ -517,7 +493,6 @@ def e10_probing(df: pd.DataFrame, interviews: list[Interview]) -> dict[str, Any]
             "qualifier_phases": {k: dict(v) for k, v in phases.items()}}
 
 
-# ============================================================================ Optional questionnaire validation
 def questionnaire_validation(df: pd.DataFrame, qpath, mapping: dict[str, str]) -> pd.DataFrame:
     """CSV with columns vm, condition, <score columns>. mapping: score column -> construct key.
 

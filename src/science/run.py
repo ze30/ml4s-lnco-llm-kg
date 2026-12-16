@@ -104,7 +104,6 @@ def privacy_guard(out_dir: Path, interviews) -> dict:
     return {"checked_files": sum(1 for _ in out_dir.rglob("*")), "quotes_checked": len(quotes), "status": "pass"}
 
 
-# ------------------------------------------------------------------------------ paragraphs
 def _pct(x):
     return f"{100 * x:.0f}%"
 
@@ -125,7 +124,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                 f"{r['sync_only']}:{r['async_only']} discordant pairs; {P(r['p_primary'], 'Mainland–Gart p')}, "
                 f"{P(r['p_adj'], 'adjusted p')})")
 
-    # Design / length
     ps = d["participant_segments"]
     L.append("### Design and interview length\n")
     L.append(f"The analysis covers {n} participants with one primary Sync and one primary Async interview "
@@ -134,7 +132,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
              f"difference {ps['treatment_tau']:+.1f}, {P(ps['treatment_p'], 'permutation p')}), whereas second "
              f"interviews differed from first ones by {ps['period_effect']:+.1f} segments on average, so all contrasts "
              "below are period-adjusted.\n")
-    # Manipulation check
     L.append("### Manipulation check\n")
     mm = [k for k in ("mismatch_detected", "synchrony_perceived") if k in e1.index]
     mm_sig = any(e1.loc[k, "p_adj"] < 0.05 for k in mm)
@@ -147,7 +144,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                  "conditions: " + "; ".join(line(k) for k in mm) + ". Because interviews did not systematically ask "
                  "about synchrony, this absence cannot be read as evidence that the mismatch went unnoticed; the "
                  "manipulation check is inconclusive with interview data alone.\n")
-    # Confirmatory
     conf = e1[e1.family == "confirmatory"]
     L.append("### Pre-specified phenomenological contrasts (Holm-corrected)\n")
     sig = conf[conf.p_adj < 0.05]
@@ -156,7 +152,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
               "None survived Holm correction. ") +
              f"With n = {n} pairs the design detects only large switches (about 12 of 15 discordant pairs in one "
              "direction), so null results bound the effect size rather than show its absence.\n")
-    # Sensitivity
     if "e1_sensitivity" in R:
         sens = pd.DataFrame(R["e1_sensitivity"]).set_index("construct")
         bits = []
@@ -167,13 +162,11 @@ def paragraphs(R: dict, synthetic: bool) -> str:
         if bits:
             L.append("Matched-pair conditional logistic models adjusting for period, interview length and interviewer "
                      "probing (where they varied within pairs) gave: " + "; ".join(bits) + ".\n")
-    # Exploratory
     ex = e1[(e1.family == "exploratory")].sort_values("p_primary")
     L.append("### Exploratory constructs (BH-FDR)\n")
     top = ex.head(3)
     L.append("Among the exploratory constructs the largest contrasts were " + "; ".join(line(k) for k in top.index) +
              f". {int((ex.p_adj < 0.05).sum())} of {len(ex)} exploratory constructs reached FDR < 0.05.\n")
-    # Polarity
     e2 = pd.DataFrame(R["e2_polarity"])
     tot_aff, tot_neg = e2.claims_affirmed.sum(), e2.claims_negated.sum()
     hi = e2[e2.negation_share > 0].sort_values("negation_share", ascending=False).head(3)
@@ -190,7 +183,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                  ", ".join(f"{_pct(r.denial_given_probe)} of {r.interviews_probed} probed interviews for {r.label.lower()}"
                            for r in pr.itertuples()) + ", so denials are mostly answers to probes and carry information.")
     L.append("\n")
-    # Probing
     e10 = R.get("e10_probing", {})
     if e10.get("available"):
         t = pd.DataFrame(e10["table"])
@@ -200,7 +192,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                  f"(exact McNemar on probe presence). The share of affirmed reports that preceded any interviewer "
                  f"mention of the construct ranged from {_pct(t.share_affirmed_spontaneous.min())} to "
                  f"{_pct(t.share_affirmed_spontaneous.max())}.\n")
-    # Attributions
     e3 = pd.DataFrame(R["e3_attributions"])
     tot = R["e3_totals"]
     if len(e3) and (e3.participants_explicit_causal > 0).any():
@@ -213,7 +204,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                      f"{r.stimulus_label.lower()} → {r.construct_label.lower()} ({r.participants_explicit_causal} participants; "
                      f"{r.sync_participants} in Sync, {r.async_participants} in Async)" for r in top.itertuples()) +
                  ". These are participant-reported attributions, not demonstrated causal effects.\n")
-    # Co-occurrence
     e5 = pd.DataFrame(R["e5_cooccurrence"])
     if len(e5):
         s5 = e5[e5.p_bh < 0.05]
@@ -224,7 +214,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                  "(FDR < 0.05). The strongest associations were " + "; ".join(
                      f"{r.label_a.lower()} with {r.label_b.lower()} (both in {r.n_both} participants, excess log-OR "
                      f"{r.excess:+.2f}, {P(r.p_perm, 'p')})" for r in best.itertuples()) + ".\n")
-    # Profiles
     e6 = R["e6_profiles"]
     k2 = e6["k2"]
     L.append("### Experience profiles\n")
@@ -236,7 +225,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
              f"({P(k2['length_mannwhitney_p'], 'p')}). A participant's Sync and Async interviews fell in the same "
              f"class in {_pct(k2['session_concordance'])} of cases (chance {_pct(k2['session_concordance_null_mean'])}, "
              f"{P(k2['session_concordance_p'], 'p')}).\n")
-    # Sensitivity
     e7 = R["e7_sensitivity"]
     L.append("### Individual consistency and sensitivity to the manipulation\n")
     L.append(f"A participant's two interviews were more similar to each other than to other participants' interviews "
@@ -246,7 +234,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
              f"difference between the two interviews (Spearman ρ = {e7['spearman_within_vs_abs_logdiff_length'][0]:.2f}) "
              f"and did not depend on session order (Sync-first median {e7['within_sync_first_median']:.2f} vs "
              f"Async-first {e7['within_async_first_median']:.2f}, {P(e7['order_mannwhitney_p'], 'p')}).\n")
-    # Order / period
     e8 = pd.DataFrame(R["e8_period"]).set_index("construct")
     sig8 = e8[e8.p_bh < 0.05]
     L.append("### Session order\n")
@@ -265,7 +252,6 @@ def paragraphs(R: dict, synthetic: bool) -> str:
                  "platform, headset and procedure) rather than with the (a)synchrony manipulation.\n")
     else:
         L.append(f"No construct differed between first and second sessions after FDR correction.\n")
-    # OBE-like
     e9 = R["e9_obe_like"]
     L.append("### OBE-like reports\n")
     L.append(f"Using a strict structural definition ({e9['definition']}), {e9['n_reporters']} of {e9['n_total']} "
@@ -301,7 +287,7 @@ def main(argv=None) -> int:
         print("Design errors:", info["design_errors"], file=sys.stderr)
     df = participant_table(interviews)
     a.local_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(a.local_dir / "participant_construct_long.csv", index=False)  # identifiable: stays local
+    df.to_csv(a.local_dir / "participant_construct_long.csv", index=False)
     n_val = export_validation_sample(interviews, a.local_dir, np.random.default_rng(SEED + 1))
 
     tab, figd = a.out_dir / "tables", a.out_dir / "figures"

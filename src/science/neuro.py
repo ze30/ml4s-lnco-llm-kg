@@ -29,7 +29,6 @@ from src.science.figures import ASYNC, GRID, INK, INK2, SYNC, _save
 
 SEED = 20261214
 
-# Components. motion_felt is excluded (affirmed by 38/38: ceiling, mostly stimulus description).
 COMPONENTS: dict[str, tuple[str, list[str]]] = {
     "self_location": ("Self-location / out-of-body", ["disembodiment", "self_location_shift"]),
     "self_identification": ("Self-identification with avatar", ["avatar_identification", "avatar_as_other"]),
@@ -82,8 +81,7 @@ def n1_components(df: pd.DataFrame) -> pd.DataFrame:
         cond = _paired(byc["Sync"].to_numpy(int), byc["Async"].to_numpy(int))
         order = _paired(y1, y2)
         mg = S.mainland_gart(seq, y1, y2)
-        # order effect adjusted for condition: Mainland-Gart with roles swapped
-        seq_swap = seq  # same sequences; test "positive in Sync" x sequence
+        seq_swap = seq
         ys, ya = byc["Sync"].reindex(byp.index).to_numpy(int), byc["Async"].reindex(byp.index).to_numpy(int)
         mg_order = S.mainland_gart(seq_swap, ys, ya)
         rows.append({"component": key, "label": label, "constructs": "+".join(members),
@@ -100,7 +98,6 @@ def n1_components(df: pd.DataFrame) -> pd.DataFrame:
     return res
 
 
-# ---------------------------------------------------------------------------------------------------------------
 def n2_habituation(df: pd.DataFrame, rng: np.random.Generator, n_perm: int = 20000) -> dict:
     w = _wide(df)
     anx1, anx2 = w[("anxiety_discomfort", 1)].to_numpy(int), w[("anxiety_discomfort", 2)].to_numpy(int)
@@ -110,10 +107,10 @@ def n2_habituation(df: pd.DataFrame, rng: np.random.Generator, n_perm: int = 200
     outcomes = {"calm": w, "drowsiness": w, "focus_absorption": w, "presence_immersion": w, "heaviness": w,
                 "floating": w, "disembodiment": w, "low_arousal": cw, "absorption": cw}
     rows = []
-    d_anx = anx2 - anx1  # change 1st -> 2nd (-1 = lost)
+    d_anx = anx2 - anx1
     for k, src in outcomes.items():
         y1, y2 = src[(k, 1)].to_numpy(int), src[(k, 2)].to_numpy(int)
-        d = y2 - y1  # +1 = gained in 2nd session
+        d = y2 - y1
         obs = d[lost].mean() - d[~lost].mean()
         perm = np.empty(n_perm)
         for i in range(n_perm):
@@ -129,7 +126,6 @@ def n2_habituation(df: pd.DataFrame, rng: np.random.Generator, n_perm: int = 200
                      "p_spearman": float(p_rho)})
     res = pd.DataFrame(rows)
     res["q"] = S.bh(res.p_perm.tolist())
-    # arousal balance per interview: low-arousal components minus high-arousal
     lo1, lo2 = cw[("low_arousal", 1)].to_numpy(int), cw[("low_arousal", 2)].to_numpy(int)
     bal1, bal2 = lo1 - anx1, lo2 - anx2
     wil = st.wilcoxon(bal2, bal1) if np.any(bal2 != bal1) else None
@@ -167,7 +163,6 @@ def n2_affective_split(kg_dir: Path) -> dict:
     return out
 
 
-# ---------------------------------------------------------------------------------------------------------------
 def _unpaired_rd(k1: int, n1: int, k2: int, n2: int) -> tuple[float, float, float]:
     """Newcombe (1998, method 10) hybrid Wilson CI for p1 - p2, independent samples."""
     p1, p2 = k1 / n1, k2 / n2
@@ -193,7 +188,6 @@ def n3_first_exposure(df: pd.DataFrame) -> pd.DataFrame:
             r.update({f"p{per}_sync": f"{k1}/{n1}", f"p{per}_async": f"{k2}/{n2}", f"p{per}_rd": rd,
                       f"p{per}_lo": lo, f"p{per}_hi": hi,
                       f"p{per}_p_fisher": float(st.fisher_exact([[k1, n1 - k1], [k2, n2 - k2]]).pvalue)})
-        # Grizzle condition x period interaction (= carry-over) test: totals y1+y2 compared between sequences
         piv = g.pivot_table(index="vm", columns="period", values="affirmed")
         seqp = g.pivot_table(index="vm", columns="condition", values="period")
         sf = (seqp["Sync"] == 1).reindex(piv.index)
@@ -208,7 +202,6 @@ def n3_first_exposure(df: pd.DataFrame) -> pd.DataFrame:
     return res
 
 
-# ---------------------------------------------------------------------------------------------------------------
 def fig_components(n1: pd.DataFrame, out: Path) -> list[str]:
     d = n1[(n1.sync + n1["async"]) > 0].iloc[::-1].reset_index(drop=True)
     y = np.arange(len(d))
@@ -285,7 +278,6 @@ def fig_first_exposure(n3: pd.DataFrame, out: Path) -> list[str]:
     return _save(fig, out, "fig10_first_exposure")
 
 
-# ---------------------------------------------------------------------------------------------------------------
 def _p(p: float) -> str:
     return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
 
@@ -360,7 +352,6 @@ def main() -> None:
             "n2_affective_split": split, "n3_first_exposure": n3.to_dict("records"), "figures": figs}
     (out / "neuro_summary.json").write_text(json.dumps(summ, indent=1, default=float), encoding="utf-8")
     (out / "neuro_paragraphs.md").write_text(paragraphs(n1, n2, split, n3), encoding="utf-8")
-    # privacy check: no participant ids in outputs
     leaks = [p.name for p in out.rglob("*") if p.suffix in (".csv", ".json", ".md")
              and re.search(r"\bVM\d{2}\b", p.read_text(encoding="utf-8"))]
     print(json.dumps({"out": str(out), "figures": len(figs), "privacy": "fail" if leaks else "pass",

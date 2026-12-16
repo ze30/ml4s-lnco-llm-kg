@@ -79,7 +79,6 @@ def fig_sync_async(e1: pd.DataFrame, out: Path, title_note: str = "") -> list[st
     a2.xaxis.grid(True, color=GRID, lw=0.6)
     a2.set_axisbelow(True)
     a2.text(1.02, 1.0, "disc. S:A   Mainland–Gart p", transform=a2.transAxes, fontsize=6.4, color=INK2, va="bottom")
-    # family separators
     fam = d.family.tolist()
     for i in range(1, len(fam)):
         if fam[i] != fam[i - 1]:

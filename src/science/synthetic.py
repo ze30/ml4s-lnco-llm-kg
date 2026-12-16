@@ -34,7 +34,7 @@ PHRASES = {
     "drowsiness": [("participant", "feel", "sleepy")],
     "dizziness_nausea": [("participant", "feel", "dizzy")],
 }
-RATES = {  # (sync, async) base probabilities of an affirmed mention
+RATES = {
     "mismatch_detected": (0.10, 0.60), "synchrony_perceived": (0.40, 0.10), "floating": (0.55, 0.30),
     "disembodiment": (0.10, 0.10), "self_location_shift": (0.08, 0.08), "calm": (0.70, 0.70),
     "anxiety_discomfort": (0.25, 0.25), "unreality": (0.10, 0.10), "motion_felt": (0.95, 0.95),
@@ -65,7 +65,7 @@ def generate(out_dir: Path, n: int = 38, seed: int = 7) -> None:
                 p = ps if cond == "Sync" else pa
                 if trait and key in TRAIT:
                     p = min(0.95, p + TRAIT[key])
-                p = min(0.97, p * (0.8 + 0.4 * n_seg / 100))  # verbosity effect
+                p = min(0.97, p * (0.8 + 0.4 * n_seg / 100))
                 if rng.random() < p:
                     s, pr_, o = PHRASES[key][int(rng.integers(len(PHRASES[key])))]
                     t += float(rng.uniform(5, 40))
@@ -80,7 +80,7 @@ def generate(out_dir: Path, n: int = 38, seed: int = 7) -> None:
                                  "evidence": [{"segment_id": "SPEAKER_01:1", "speaker": "SPEAKER_01",
                                                "start": probe_times[key] + 2, "end": probe_times[key] + 4,
                                                "quote": "fictional"}]})
-            for _ in range(int(n_seg * 0.5)):  # filler relations (length)
+            for _ in range(int(n_seg * 0.5)):
                 rels.append({"subject": "participant", "predicate": "see", "object": "lake", "polarity": "affirmed",
                              "modality": "stated", "qualifier": None, "category": "visual_environment",
                              "mention_count": 1, "evidence": [{"segment_id": "SPEAKER_01:2", "speaker": "SPEAKER_01",

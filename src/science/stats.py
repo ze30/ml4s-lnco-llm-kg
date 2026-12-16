@@ -9,7 +9,6 @@ import numpy as np
 from scipy import stats as st
 
 
-# ----------------------------------------------------------------------------- intervals
 def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
     if n == 0:
         return (float("nan"), float("nan"))
@@ -54,7 +53,6 @@ def conditional_or(b: int, c: int) -> tuple[float, float, float]:
     return est, to_or(lo), to_or(hi)
 
 
-# ----------------------------------------------------------------------------- paired tests
 def mcnemar_exact(b: int, c: int) -> float:
     m = b + c
     if m == 0:
@@ -105,7 +103,6 @@ def crossover_continuous(seq: np.ndarray, y1: np.ndarray, y2: np.ndarray, n_perm
     for _ in range(4000):
         bs, ba = rng.choice(idx_sf, len(idx_sf)), rng.choice(idx_af, len(idx_af))
         boots.append((d[bs].mean() - d[ba].mean()) / 2)
-    # Paired effect size on the period-corrected within-subject Sync-Async differences.
     sync_minus_async = np.where(sf, d, -d)
     corrected = sync_minus_async - np.where(sf, period, -period)
     sd = corrected.std(ddof=1)
@@ -115,7 +112,6 @@ def crossover_continuous(seq: np.ndarray, y1: np.ndarray, y2: np.ndarray, n_perm
             "period_effect": float(period), "carryover_p_descriptive": carry_p}
 
 
-# ----------------------------------------------------------------------------- multiplicity
 def holm(p: list[float]) -> list[float]:
     p = np.asarray(p, float)
     order = np.argsort(p)
@@ -143,7 +139,6 @@ def bh(p: list[float]) -> list[float]:
     return adj.tolist()
 
 
-# ----------------------------------------------------------------------------- null models
 def curveball(M: np.ndarray, rng: np.random.Generator, n_swaps: int | None = None) -> np.ndarray:
     """Uniform-ish random binary matrix with the same row and column sums (Strona et al. 2014)."""
     rows = [set(np.flatnonzero(r)) for r in M]
@@ -174,7 +169,6 @@ def log_or(x: np.ndarray, y: np.ndarray) -> float:
     return float(np.log(a * d / (b * c)))
 
 
-# ----------------------------------------------------------------------------- latent classes
 def bernoulli_lca(X: np.ndarray, k: int, rng: np.random.Generator, n_starts: int = 30,
                   max_iter: int = 500, eps: float = 0.5) -> dict[str, Any]:
     """Bernoulli mixture (latent class analysis) by EM with Beta(eps, eps) smoothing."""
@@ -202,7 +196,6 @@ def bernoulli_lca(X: np.ndarray, k: int, rng: np.random.Generator, n_starts: int
     best["bic"] = -2 * best["loglik"] + n_par * math.log(n)
     best["labels"] = best["resp"].argmax(axis=1)
     best["k"] = k
-    # Relative entropy (classification certainty, 1 = perfect)
     if k > 1:
         r = np.clip(best["resp"], 1e-12, 1)
         best["entropy_r2"] = float(1 - np.sum(-r * np.log(r)) / (n * math.log(k)))
@@ -255,7 +248,7 @@ def firth_logit(X: np.ndarray, y: np.ndarray, max_iter: int = 100, tol: float = 
     se = np.sqrt(np.clip(np.diag(cov), 0, None))
     pvals = []
     for j in range(X.shape[1]):
-        _, _, pll0 = fit(X, fixed_zero=j)  # beta_j = 0, penalty from the full design
+        _, _, pll0 = fit(X, fixed_zero=j)
         pvals.append(float(st.chi2.sf(max(0.0, 2 * (pll - pll0)), 1)))
     return {"coef": b, "se": se, "p": np.array(pvals)}
 

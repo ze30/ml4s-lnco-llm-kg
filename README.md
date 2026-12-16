@@ -22,12 +22,21 @@ python3.12 -m venv .venv
 cp configs/config.example.json configs/config.json
 ```
 
-Pick a local Ollama model that fits your hardware (you can check [canirun.ai](https://canirun.ai)) and set `"model"` in `configs/config.json` (plus `"reasoning_effort"` for thinking models). All results in `report/main.pdf` were produced with `gpt-oss:20b` (`temperature: 0.0`, `reasoning_effort: "low"`, `max_tokens: 4096`, `block_segments: 4`) on a 24 GB Apple Silicon laptop.
+Choose a local Ollama model that fits your hardware (see [canirun.ai](https://canirun.ai)) and set `llm.model` in `configs/config.json` to its exact name. The report uses `gpt-oss:20b` (`temperature: 0.0`, `reasoning_effort: "low"`, `max_tokens: 4096`, `block_segments: 4`) on a 24 GB Apple Silicon laptop.
+
+**Terminal 1.** Start the local server and leave this terminal open while you use the pipeline.
 
 ```bash
 OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama serve
-ollama pull <your-model>
 ```
+
+**Terminal 2.** Download the model and run the pipeline commands from the project root. This example uses the model from the report.
+
+```bash
+ollama pull gpt-oss:20b
+```
+
+If you choose a different model, use its name in both the download command and `llm.model`.
 
 Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. EPFL members wishing to reproduce the full-cohort runs can request access to the dataset by contacting Bruno Herbelin at LNCO (preferred) or the project authors. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
 
@@ -76,7 +85,7 @@ python3.12 -m venv .venv-kggen
 
 ## Evaluation and downstream analysis
 
-Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/results/`:
+Analysis tables, summaries, and figures are written under `data/results/`. Keep exports with per-interview rows, such as `kg_benchmark_per_interview.csv` and `interview_features.csv`, with your local data.
 
 ```bash
 # Table I: 4-way full-cohort extraction benchmark (+ optional --reviews-dir) -> data/results/benchmark/
@@ -92,11 +101,13 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 # Figs. 2-3: polarity-aware theme breakdown and causal map -> data/results/lnco_insights/
 .venv/bin/python -m src.analysis.lnco_insights
 
-# Fig. 4: participant-level Study 4 science suite (session-order habituation, Sync/Async, OBE, probing) -> data/results/science/
+# Fig. 4: session-order plot -> data/results/science/figures/fig7_session_order.png
 .venv/bin/python -m src.science.run
+
+# Supplementary analyses, including the affective and physical discomfort split. Run after src.science.run.
 .venv/bin/python -m src.science.neuro
 
-# Appendix Fig. 5: full-cohort KGGen vs guarded LLM interviewer-bleed and construct-inflation diagnostic -> data/results/kggen_diagnostic/
+# Appendix Fig. 5: KGGen and LLM-clean comparison -> data/results/kggen_diagnostic/kggen_quality_and_constructs.png
 .venv/bin/python -m src.analysis.kggen_diagnostic
 
 # Appendix Fig. 6: equal-dimension AMR vs LLM classification and clustering -> data/results/downstream_benchmark/
@@ -106,6 +117,8 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 .venv/bin/python -m src.analysis.llm_kg_analysis \
   --input-dir data/processed/knowledge_graph_llm_canonical
 ```
+
+For Figure 5, run the diagnostic after generating KGGen and canonicalized LLM graphs for the same cohort. It uses the saved graphs and writes the PNG, `kggen_construct_comparison.csv`, and `kggen_diagnostic_summary.json` to the same output directory.
 
 ## KG viewer
 
