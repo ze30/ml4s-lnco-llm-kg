@@ -4,10 +4,6 @@ EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with t
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)). This project replaces `Text2AMR2FRED` with a local open-weight LLM knowledge-graph pipeline and evaluates it alongside `KGGen`, keeping all participant transcripts strictly on-device.
 
-https://github.com/user-attachments/assets/7c761f40-3301-437c-8ae0-29b689c39cc6
-
-*Offline knowledge graph viewer (`viewer/index.html`) running on a built-in synthetic VR-meditation session (no real participant data).*
-
 ## Setup
 
 Tested on Python 3.12.7 with a local OpenAI-compatible server ([Ollama](https://ollama.com/) bound to `127.0.0.1:11434` with `OLLAMA_NO_CLOUD=1`). Never commit files under `data/` or `configs/config.json`.
@@ -41,7 +37,7 @@ If you choose a different model, use its full Ollama name and tag in both places
 1. In Terminal 2, replace `ollama pull gpt-oss:20b` with `ollama pull qwen2.5:7b`.
 2. In `configs/config.json`, find the `"model"` entry inside `"llm"` and set it to `"model": "qwen2.5:7b"`.
 
-Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. EPFL members wishing to reproduce the full-cohort runs can request access to the dataset by contacting Bruno Herbelin at LNCO (preferred) or the project authors. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
+Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. EPFL members wishing to reproduce the full-cohort runs can request access to the dataset by contacting Bruno Herbelin at LNCO (preferred, `bruno.herbelin@epfl.ch`) or the project authors. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
 
 ## Run the local LLM KG pipeline
 
@@ -125,7 +121,32 @@ For Figure 5, run the diagnostic after generating KGGen and canonicalized LLM gr
 
 ## KG viewer
 
-Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It runs fully offline (`connect-src 'none'`). Open or drag-and-drop any `.llm-kg.json` or `.kggen.json` (or click *Try fictional example*) to pan/zoom the graph, combine polarity, causal, node, and text filters, inspect supporting quotes and timestamps, and grade relations via dropdown or keyboard (`↑`/`↓`, `1`–`3`). Saved reviews can be reloaded with *Load review (.json)* or exported for `kg_benchmark.py --reviews-dir`.
+The viewer runs offline in your browser (`connect-src 'none'`). Open `viewer/index.html` directly, or run this command from the project root on macOS.
+
+```bash
+open viewer/index.html
+```
+
+https://github.com/user-attachments/assets/7c761f40-3301-437c-8ae0-29b689c39cc6
+
+*Demo of the offline viewer using the built-in fictional VR meditation session.*
+
+Open or drag and drop a `.llm-kg.json` or `.kggen.json` file, or click **Try fictional example**. Pan and zoom the graph, or combine the polarity, causal, node, and text filters to find relations.
+
+### Review relations
+
+Select a relation and inspect its supporting quotes and timestamps. Choose a status from the **Review** dropdown or use the keyboard shortcuts. Press `↑` or `↓` to move to the previous or next visible relation.
+
+| Status | Meaning | Shortcut |
+| --- | --- | --- |
+| **Unreviewed** | The relation is awaiting a review. | `0` clears its current review. |
+| **Supported** | The available evidence supports the relation as written. | `1` |
+| **Needs fix** | The evidence supports the main idea, and the relation needs a correction to its wording, speaker, or polarity. | `2` |
+| **Unsupported** | The evidence contradicts the relation or provides insufficient support. | `3` |
+
+A negated relation can be **Supported** when the quotation backs the denial.
+
+Use **Export review (.json)** to save your decisions for `kg_benchmark.py --reviews-dir`. Open the same graph and click **Load review (.json)** to resume a review.
 
 ## Repository structure
 
