@@ -119,7 +119,13 @@ def e1_sensitivity(df: pd.DataFrame) -> pd.DataFrame:
         if disc.sum() < 5:
             row.update({"or_sync": np.nan, "ci_low": np.nan, "ci_high": np.nan, "p": np.nan, "note": "<5 discordant"})
         else:
-            fit = S.firth_logit(Xm.to_numpy(float), y)
+            try:
+                fit = S.firth_logit(Xm.to_numpy(float), y)
+            except (ValueError, RuntimeError, np.linalg.LinAlgError):
+                row.update({"or_sync": np.nan, "ci_low": np.nan, "ci_high": np.nan, "p": np.nan,
+                            "note": "Firth fit unavailable (rank or convergence)"})
+                rows.append(row)
+                continue
             b, se, pv = fit["coef"][0], fit["se"][0], fit["p"][0]
             row.update({"or_sync": float(np.exp(b)), "ci_low": float(np.exp(b - 1.96 * se)),
                         "ci_high": float(np.exp(b + 1.96 * se)), "p": float(pv),

@@ -16,6 +16,7 @@ from itertools import groupby
 import json
 from pathlib import Path
 import re
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 from src.science.lexicon import (CONSTRUCTS, classify_stimulus, constructs_in, constructs_in_free_text,
@@ -23,6 +24,27 @@ from src.science.lexicon import (CONSTRUCTS, classify_stimulus, constructs_in, c
 
 FILENAME_RE = re.compile(r"^(?P<vm>VM\d+)-(?P<order>[12])-(?P<cond>Sync|Async)(?P<suffix>[^.]*)", re.I)
 TRANSCRIPT_RE = re.compile(r"^(?P<audio>.+\.wav)\.(?P<speaker>SPEAKER_\d+|UNKNOWN)\.transcription\.json$", re.I)
+HYPOTHESES_DIR = Path("data/results/science/hypotheses")
+
+
+def write_hypothesis_aggregate(filename: str, payload: str) -> None:
+    """Publish a caller-built aggregate atomically after checking for identifiers."""
+    if Path(filename).name != filename or re.search(r"VM\d+", payload, re.I):
+        raise ValueError("Aggregate rejected by the privacy check")
+    directory = HYPOTHESES_DIR.absolute()
+    if directory.resolve() != directory:
+        raise ValueError("Aggregate directory cannot redirect outside its configured location")
+    directory.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", newline="", dir=directory,
+                                delete=False) as output:
+            temporary = Path(output.name)
+            output.write(payload)
+        temporary.replace(directory / filename)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 NEGATION_MIRROR = {"synchrony_perceived": "mismatch_detected", "mismatch_detected": "synchrony_perceived"}
 
@@ -166,7 +188,7 @@ def load_interviews(kg_dir: Path, transcripts_dir: Path | None = None) -> tuple[
             unparsed.append(fname)
             continue
         if data.get("interview_type") not in (None, meta["condition"]):
-            raise ValueError(f"{fname}: interview_type {data.get('interview_type')} != filename condition")
+            raise ValueError("A knowledge graph's interview_type does not match its filename condition")
         rels = data.get("relations", [])
         dur = max((e.get("end", 0.0) for r in rels for e in (r.get("evidence") or [])), default=0.0)
         iv = Interview(vm=path.parent.name.upper(), filename=fname, condition=meta["condition"],
@@ -197,7 +219,7 @@ def load_interviews(kg_dir: Path, transcripts_dir: Path | None = None) -> tuple[
     for vm, d in sorted(by_vm.items()):
         if "Sync" in d and "Async" in d:
             if d["Sync"].period == d["Async"].period:
-                design_errors.append(f"{vm}: both sessions labelled period {d['Sync'].period}")
+                design_errors.append("a participant has both sessions labelled with the same period")
                 continue
             paired += [d["Sync"], d["Async"]]
     info = {
