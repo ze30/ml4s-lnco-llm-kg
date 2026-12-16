@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>LNCO Knowledge Graph Reviewer</title>
+  <title>Knowledge graph viewer</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -16,9 +16,13 @@
       --accent: #17674f;
       --accent-bg: #e5f2e8;
       --strong: #fffefa;
-      --danger: #a23d32;
-      --edge: #9daea2;
-      --point: #788e81;
+      --danger: #b23a2f;
+      --danger-bg: #fae9e7;
+      --warn: #9a6510;
+      --warn-bg: #fbf3df;
+      --edge: #a6b7ac;
+      --point: #6f8779;
+      --causal: #2b6cb0;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -26,83 +30,136 @@
         --surface: #222a26;
         --text: #e9efe8;
         --muted: #a9bcb0;
-        --line: #46564c;
-        --accent: #9cdbb6;
-        --accent-bg: #2e4537;
+        --line: #405046;
+        --accent: #8fd4ac;
+        --accent-bg: #2a4033;
         --strong: #16291f;
-        --danger: #f2a598;
-        --edge: #72877a;
-        --point: #93aa9b;
+        --danger: #f09588;
+        --danger-bg: #452622;
+        --warn: #e9be69;
+        --warn-bg: #40341d;
+        --edge: #687c70;
+        --point: #95ae9e;
+        --causal: #80b8f0;
       }
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
-    main { width: min(1180px, 100%); padding: 26px clamp(14px, 4vw, 34px) 40px; margin-inline: auto; }
+    body.drop-active::after {
+      content: "Drop a KG or review .json file to open";
+      position: fixed; inset: 12px; z-index: 50;
+      display: grid; place-items: center;
+      border: 2px dashed var(--accent); border-radius: 14px;
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      color: var(--accent); font-size: 18px; font-weight: 600;
+      pointer-events: none;
+    }
+    main { width: min(1220px, 100%); padding: 24px clamp(14px, 4vw, 34px) 40px; margin-inline: auto; }
     h1, h2, h3, p, ol, dl, dd, blockquote { margin: 0; }
-    h1 { font-size: clamp(25px, 4vw, 37px); line-height: 1.12; font-weight: 650; letter-spacing: -.04em; }
-    h2 { font-size: 17px; line-height: 1.3; }
-    h3 { font-size: 15px; }
+    h1 { font-size: clamp(24px, 3.6vw, 34px); line-height: 1.12; font-weight: 650; letter-spacing: -.035em; }
+    h2 { font-size: 16.5px; line-height: 1.3; }
+    h3 { font-size: 14.5px; }
     button, select, input { font: inherit; }
-    button, input[type=search], select, input[type=file]::file-selector-button {
-      padding: 7px 11px; border-radius: 7px; border: 1px solid var(--line);
+    button, input[type=search], select {
+      padding: 6px 11px; border-radius: 7px; border: 1px solid var(--line);
       background: var(--surface); color: var(--text);
     }
-    button, input[type=file]::file-selector-button { cursor: pointer; }
-    button:disabled { cursor: default; opacity: .55; }
+    button { cursor: pointer; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { cursor: default; opacity: .5; }
+    .btn-primary { background: var(--accent); color: var(--strong); border-color: var(--accent); font-weight: 500; }
+    .btn-primary:hover:not(:disabled) { opacity: .9; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    input[type=file] { max-width: 100%; }
-    input[type=file]::file-selector-button { margin-inline-end: 8px; background: var(--accent); color: var(--strong); }
     .header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
-    .file-id { margin-top: 5px; color: var(--muted); overflow-wrap: anywhere; }
+    .file-id { margin-top: 4px; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+    .summary-strip {
+      display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+      margin-top: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .summary-strip[hidden] { display: none; }
+    .summary-strip strong { color: var(--text); font-weight: 600; }
+    .summary-strip .neg-stat strong { color: var(--danger); }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .error { margin-top: 10px; color: var(--danger); }
-    .workspace { display: grid; grid-template-columns: minmax(240px, .9fr) minmax(0, 2fr); gap: 14px; margin-top: 20px; }
+    .error { margin-top: 10px; color: var(--danger); font-size: 14px; }
+    .workspace { display: grid; grid-template-columns: minmax(270px, .95fr) minmax(0, 2fr); gap: 14px; margin-top: 18px; }
     .panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
-    .panel-head { padding: 14px 16px 11px; }
+    .panel-head { padding: 13px 16px 10px; }
     .panel-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-    .panel-head p { color: var(--muted); margin-top: 3px; font-size: 13px; }
+    .panel-head p { color: var(--muted); margin-top: 3px; font-size: 12.5px; }
     .graph-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .graph-controls button { padding: 4px 9px; font-size: 13px; line-height: 1.2; }
-    .filter-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0 16px 12px; align-items: end; }
-    .filter, .sort-wrap { display: block; font-size: 13px; color: var(--muted); }
-    .filter input[type=search], .sort-wrap select { display: block; width: 100%; margin-top: 4px; font-size: 14px; }
+    .filter-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0 16px 10px; align-items: end; }
+    .filter, .sort-wrap { display: block; font-size: 12.5px; color: var(--muted); }
+    .filter input[type=search], .sort-wrap select { display: block; width: 100%; margin-top: 4px; font-size: 13.5px; }
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 16px 10px; }
+    .pill-bar[hidden] { display: none; }
+    .pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 12px; line-height: 1.35;
+      border: 1px solid var(--line); background: var(--page); color: var(--muted);
+    }
+    .pill[aria-pressed=true] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .pill.pill-neg[aria-pressed=true] { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
     .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .row-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .rev-dot {
+      flex: none; width: 7px; height: 7px; border-radius: 50%; display: inline-block;
+    }
+    .rev-dot.supported { background: var(--accent); }
+    .rev-dot.needs_fix { background: var(--warn); }
+    .rev-dot.unsupported { background: var(--danger); }
+    .row-badges { display: inline-flex; align-items: center; gap: 4px; flex: none; }
     .cite-badge {
-      flex: none; padding: 1px 6px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600;
       background: var(--accent-bg); color: var(--accent);
+    }
+    .neg-badge {
+      padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--danger-bg); color: var(--danger);
     }
     .node-filter {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin: -4px 16px 10px; padding: 5px 10px; border-radius: 7px;
+      margin: -2px 16px 10px; padding: 5px 10px; border-radius: 7px;
       background: var(--accent-bg); font-size: 13px;
     }
     .node-filter[hidden] { display: none; }
     .node-filter button { padding: 2px 7px; font-size: 12px; }
-    .relations { padding: 0; list-style: none; max-height: 655px; overflow: auto; }
+    .relations { padding: 0; list-style: none; max-height: 620px; overflow: auto; border-top: 1px solid var(--line); }
     .relations li + li { border-top: 1px solid var(--line); }
     .relations button {
-      width: 100%; display: grid; gap: 4px; padding: 10px 15px; text-align: start;
+      width: 100%; display: grid; gap: 3px; padding: 9px 15px; text-align: start;
       background: transparent; border: 0; border-radius: 0;
       border-inline-start: 3px solid transparent; overflow-wrap: anywhere;
     }
     .relations button[aria-pressed=true] { background: var(--accent-bg); border-inline-start-color: var(--accent); }
+    .relations button.row-neg[aria-pressed=true] { background: var(--danger-bg); border-inline-start-color: var(--danger); }
     .relations button:focus-visible { outline-offset: -3px; }
-    .relation-meta, dt, .evidence-meta { color: var(--muted); font-size: 13px; }
+    .relation-meta, dt, .evidence-meta { color: var(--muted); font-size: 12.5px; }
     .content { display: grid; align-content: start; gap: 14px; min-width: 0; }
     canvas {
-      display: block; width: 100%; height: clamp(250px, 34vw, 380px);
+      display: block; width: 100%; height: clamp(270px, 36vw, 410px);
       background: var(--surface); cursor: grab; touch-action: none;
     }
     canvas.dragging { cursor: grabbing; }
     canvas.pointer { cursor: pointer; }
-    .detail { padding: 15px 16px 17px; }
+    .graph-legend {
+      display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+      padding: 8px 16px 11px; border-top: 1px solid var(--line);
+      font-size: 12px; color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch-line { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--point); }
+    .swatch-line.neg { border-top: 2px dashed var(--danger); }
+    .swatch-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .swatch-dot.causal { background: var(--surface); border: 2px solid var(--causal); }
+    .detail { padding: 14px 16px 15px; }
     .detail-head { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px; }
-    #assessment { max-width: 100%; }
+    #assessment { max-width: 100%; font-size: 13.5px; }
     .triple {
       display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px; margin: 12px 0; align-items: stretch;
+      gap: 8px; margin: 11px 0; align-items: stretch;
     }
     .triple > div { padding: 8px 10px; border-radius: 7px; background: var(--accent-bg); overflow-wrap: anywhere; }
+    .triple.is-negated > div { background: var(--danger-bg); }
     .triple dd { font-weight: 600; }
     .tag-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
     .tag {
@@ -116,25 +173,24 @@
     .tag.negated .tag-val { color: var(--danger); }
     .tag.affirmed { border-color: var(--accent); }
     .tag.affirmed .tag-val { color: var(--accent); }
+    .tag.hypothetical { border-color: var(--warn); }
+    .tag.hypothetical .tag-val { color: var(--warn); }
     .proof { margin-top: 13px; }
     .proof ol { display: grid; gap: 9px; padding: 0; list-style: none; margin-top: 5px; }
     blockquote { padding-inline-start: 11px; border-inline-start: 2px solid var(--line); overflow-wrap: anywhere; }
     .evidence-meta { display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .empty { color: var(--muted); padding: 12px 16px; }
-    .data { padding: 12px 16px; }
-    .data summary { cursor: pointer; font-weight: 600; }
-    .data p { margin-top: 8px; color: var(--muted); }
-    .data pre {
-      max-height: 360px; overflow: auto; margin: 9px 0 0; padding: 10px 12px;
-      background: var(--page); border-radius: 7px; font-size: .87rem; white-space: pre-wrap;
-      overflow-wrap: anywhere;
+    .shortcut-hint { margin-top: 13px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+    kbd {
+      display: inline-block; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px;
+      background: var(--page); font: 11.5px/1.4 ui-monospace, monospace; color: var(--text);
     }
-    @media (max-width: 680px) {
+    .empty { color: var(--muted); padding: 14px 16px; }
+    @media (max-width: 760px) {
       .workspace { grid-template-columns: 1fr; }
-      .relations { max-height: 205px; }
-      canvas { height: 245px; }
+      .relations { max-height: 220px; }
+      canvas { height: 260px; }
     }
-    @media (max-width: 380px) {
+    @media (max-width: 400px) {
       .triple { grid-template-columns: 1fr; }
     }
   </style>
@@ -143,11 +199,13 @@
 <main>
   <header class="header">
     <div>
-      <h1>LNCO Knowledge Graph Reviewer</h1>
-      <p id="file-id" class="file-id" aria-live="polite">Open a JSON graph generated by the pipeline.</p>
+      <h1>Knowledge graph viewer</h1>
+      <p id="file-id" class="file-id" aria-live="polite">Open or drop a JSON graph generated by the pipeline.</p>
+      <div id="summary-strip" class="summary-strip" hidden></div>
     </div>
     <div class="actions">
-      <input id="graph-file" type="file" accept=".json,.txt,application/json,text/plain" aria-label="Open graph JSON">
+      <input id="graph-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+      <button id="open-graph" class="btn-primary" type="button">Open JSON…</button>
       <button id="demo" type="button">Try fictional example</button>
     </div>
   </header>
@@ -161,7 +219,7 @@
       <div class="filter-row">
         <label class="filter" for="filter">
           Search
-          <input id="filter" type="search" placeholder="Subject, predicate, object, domain…" disabled>
+          <input id="filter" type="search" placeholder="Filter triples or quotes…" disabled>
         </label>
         <label class="sort-wrap" for="sort">
           Sort
@@ -171,6 +229,7 @@
           </select>
         </label>
       </div>
+      <div id="pill-bar" class="pill-bar" role="group" aria-label="Quick relation filters" hidden></div>
       <div id="node-filter" class="node-filter" hidden>
         <span id="node-filter-text"></span>
         <button id="clear-node-filter" type="button">Clear</button>
@@ -188,10 +247,16 @@
           <div class="graph-controls">
             <button id="zoom-in" type="button" title="Zoom in">+</button>
             <button id="zoom-out" type="button" title="Zoom out">−</button>
-            <button id="zoom-reset" type="button" title="Reset view">Reset</button>
+            <button id="zoom-reset" type="button" title="Reset view (or double-click graph)">Reset</button>
           </div>
         </div>
         <canvas id="map" role="img" aria-label="Entity graph network"></canvas>
+        <div class="graph-legend" aria-hidden="true">
+          <span class="legend-item"><span class="swatch-line"></span>Affirmed (width = quotes)</span>
+          <span class="legend-item"><span class="swatch-line neg"></span>Negated (denied)</span>
+          <span class="legend-item"><span class="swatch-dot"></span>Participant</span>
+          <span class="legend-item"><span class="swatch-dot causal"></span>Causal cue</span>
+        </div>
       </section>
       <section class="panel detail" aria-labelledby="detail-title">
         <div class="detail-head">
@@ -208,7 +273,7 @@
         </div>
         <p id="no-selection" class="file-id">Select a relation to view its supporting quotes.</p>
         <div id="detail-body" hidden>
-          <dl class="triple">
+          <dl id="triple-box" class="triple">
             <div><dt>Subject</dt><dd id="subject"></dd></div>
             <div><dt>Predicate</dt><dd id="predicate"></dd></div>
             <div><dt>Object</dt><dd id="object"></dd></div>
@@ -218,6 +283,9 @@
             <h3>Quotes &amp; timestamps</h3>
             <ol id="evidence"></ol>
           </div>
+          <p class="shortcut-hint">
+            Shortcuts: <kbd>↑</kbd>/<kbd>↓</kbd> navigate · <kbd>1</kbd> Supported · <kbd>2</kbd> Needs fix · <kbd>3</kbd> Unsupported · <kbd>0</kbd> clear · <kbd>Esc</kbd> reset filter
+          </p>
         </div>
       </section>
       <div id="review-actions" class="actions" hidden>
@@ -249,46 +317,180 @@
     ["other", "Other"]
   ]);
   const ALL_DOMAINS_TIP = "Domains: bodily self, vestibular/motion, visual environment, affect/emotion, cognition/meditation, audio guidance, other.";
+
+  // 100% synthetic VR-meditation session showcasing multi-quote edges, denials,
+  // hypotheticals, parallel edges, and non-participant causal pathways.
   const demo = {
     schema_version: 2,
-    filename: "Fictional example",
+    filename: "Fictional-Sync-Demo.WAV",
     interview_type: "Sync",
     participant: "SPEAKER_01",
     interviewer: "SPEAKER_00",
-    model: "local-llm",
+    model: "gpt-oss:20b (fictional demo)",
     temperature: 0,
-    blocks: 3,
+    blocks: 12,
     discarded_relations: 0,
+    canonicalized: true,
     relations: [
       {
-        subject: "participant", predicate: "feel", object: "calm",
-        polarity: "affirmed", modality: "stated", qualifier: "when the voice slowed down",
-        category: "affect_emotion",
+        subject: "participant", predicate: "hear", object: "narrator voice",
+        polarity: "affirmed", modality: "stated", qualifier: null,
+        category: "audio_guidance", mention_count: 1,
         evidence: [
-          { segment_id: "SPEAKER_01:1", speaker: "SPEAKER_01", start: 42.1, end: 44.6, quote: "Then I relaxed." },
-          { segment_id: "SPEAKER_01:2", speaker: "SPEAKER_01", start: 45, end: 47.3, quote: "When the voice slowed down." }
+          { segment_id: "SPEAKER_01:1", speaker: "SPEAKER_01", start: 14.0, end: 18.2, quote: "The narrator's voice sounded calm and steady in the headphones." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "feel", object: "calm",
+        polarity: "affirmed", modality: "stated", qualifier: "after the first minute",
+        category: "affect_emotion", mention_count: 3,
+        evidence: [
+          { segment_id: "SPEAKER_01:2", speaker: "SPEAKER_01", start: 28.4, end: 32.1, quote: "After the first minute I felt really calm and settled." },
+          { segment_id: "SPEAKER_01:9", speaker: "SPEAKER_01", start: 142.0, end: 146.5, quote: "Overall it stayed very calm throughout the session." },
+          { segment_id: "SPEAKER_01:15", speaker: "SPEAKER_01", start: 238.2, end: 241.9, quote: "I felt completely at ease by the end." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "notice", object: "gentle rocking",
+        polarity: "affirmed", modality: "stated", qualifier: "at the start",
+        category: "vestibular_motion", mention_count: 2,
+        evidence: [
+          { segment_id: "SPEAKER_01:3", speaker: "SPEAKER_01", start: 36.2, end: 40.8, quote: "Right at the start I noticed the gentle rocking underneath me." },
+          { segment_id: "SPEAKER_01:7", speaker: "SPEAKER_01", start: 109.4, end: 113.0, quote: "The soft up-and-down rocking stayed noticeable." }
+        ]
+      },
+      {
+        subject: "platform motion", predicate: "cause", object: "gentle rocking",
+        polarity: "affirmed", modality: "stated", qualifier: "at the start",
+        category: "vestibular_motion", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:3", speaker: "SPEAKER_01", start: 36.2, end: 40.8, quote: "The moving platform gave a smooth rocking sensation at first." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "see", object: "virtual body",
+        polarity: "affirmed", modality: "stated", qualifier: "from behind",
+        category: "visual_environment", mention_count: 2,
+        evidence: [
+          { segment_id: "SPEAKER_01:4", speaker: "SPEAKER_01", start: 54.0, end: 58.6, quote: "I could see the virtual body sitting in front of me from behind." },
+          { segment_id: "SPEAKER_01:10", speaker: "SPEAKER_01", start: 162.1, end: 166.0, quote: "Looking at the virtual body stayed very clear." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "focus on", object: "breathing",
+        polarity: "affirmed", modality: "stated", qualifier: null,
+        category: "cognition_meditation", mention_count: 2,
+        evidence: [
+          { segment_id: "SPEAKER_01:4", speaker: "SPEAKER_01", start: 61.2, end: 65.0, quote: "I kept focusing on slow, even breathing." },
+          { segment_id: "SPEAKER_01:13", speaker: "SPEAKER_01", start: 204.5, end: 208.3, quote: "Whenever my mind wandered, I returned to my breathing." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "feel", object: "floating",
+        polarity: "affirmed", modality: "stated", qualifier: "during the waves",
+        category: "vestibular_motion", mention_count: 2,
+        evidence: [
+          { segment_id: "SPEAKER_01:5", speaker: "SPEAKER_01", start: 74.5, end: 79.1, quote: "During the slower waves I felt like I was lightly floating." },
+          { segment_id: "SPEAKER_01:12", speaker: "SPEAKER_01", start: 191.3, end: 195.8, quote: "That floating feeling came back whenever the motion slowed." }
+        ]
+      },
+      {
+        subject: "platform motion", predicate: "induce", object: "floating",
+        polarity: "affirmed", modality: "hypothetical", qualifier: null,
+        category: "vestibular_motion", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:5", speaker: "SPEAKER_01", start: 79.5, end: 84.2, quote: "Maybe the slow platform motion is what made me feel like floating." }
+        ]
+      },
+      {
+        subject: "platform motion", predicate: "match", object: "visual motion",
+        polarity: "affirmed", modality: "stated", qualifier: null,
+        category: "vestibular_motion", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:6", speaker: "SPEAKER_01", start: 91.0, end: 95.4, quote: "The platform movement matched what I saw moving over the lake." }
+        ]
+      },
+      {
+        subject: "lakeside scene", predicate: "promote", object: "calm",
+        polarity: "affirmed", modality: "stated", qualifier: null,
+        category: "visual_environment", mention_count: 2,
+        evidence: [
+          { segment_id: "SPEAKER_01:8", speaker: "SPEAKER_01", start: 124.2, end: 128.7, quote: "The quiet lakeside scene helped me stay calm." },
+          { segment_id: "SPEAKER_01:14", speaker: "SPEAKER_01", start: 221.0, end: 224.8, quote: "Just watching the water made the whole environment feel peaceful." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "feel", object: "virtual body",
+        polarity: "affirmed", modality: "stated", qualifier: "synced with breathing",
+        category: "bodily_self", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:10", speaker: "SPEAKER_01", start: 166.5, end: 171.2, quote: "After a few minutes the virtual body felt linked to my own breathing." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "experience", object: "out-of-body sensation",
+        polarity: "affirmed", modality: "stated", qualifier: "briefly",
+        category: "bodily_self", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:11", speaker: "SPEAKER_01", start: 176.4, end: 182.0, quote: "Briefly it felt as if my viewpoint shifted slightly outside my body." }
+        ]
+      },
+      {
+        subject: "virtual body", predicate: "trigger", object: "out-of-body sensation",
+        polarity: "affirmed", modality: "hypothetical", qualifier: "from third-person view",
+        category: "bodily_self", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:11", speaker: "SPEAKER_01", start: 182.3, end: 187.1, quote: "Seeing the virtual body from behind probably triggered that out-of-body feeling." }
+        ]
+      },
+      {
+        subject: "narrator voice", predicate: "support", object: "breathing",
+        polarity: "affirmed", modality: "stated", qualifier: null,
+        category: "audio_guidance", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:13", speaker: "SPEAKER_01", start: 208.8, end: 213.4, quote: "The narrator's voice made it easy to keep pace with my breathing." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "feel", object: "heaviness",
+        polarity: "negated", modality: "stated", qualifier: null,
+        category: "bodily_self", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:16", speaker: "SPEAKER_01", start: 254.1, end: 258.0, quote: "No, my arms and legs did not feel heavy at all." }
         ]
       },
       {
         subject: "participant", predicate: "feel", object: "dizziness",
         polarity: "negated", modality: "stated", qualifier: null,
-        category: "vestibular_motion",
-        evidence: [{ segment_id: "SPEAKER_01:3", speaker: "SPEAKER_01", start: 51, end: 53.8,
-          quote: "I did not feel dizzy at all." }]
+        category: "vestibular_motion", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:17", speaker: "SPEAKER_01", start: 263.4, end: 267.2, quote: "I did not experience any dizziness or motion sickness." }
+        ]
       },
       {
-        subject: "platform motion", predicate: "induce", object: "floating",
-        polarity: "affirmed", modality: "hypothetical", qualifier: null,
-        category: "vestibular_motion",
-        evidence: [{ segment_id: "SPEAKER_01:4", speaker: "SPEAKER_01", start: 62.3, end: 65.2,
-          quote: "Maybe the gentle platform motion made me feel like floating." }]
+        subject: "participant", predicate: "feel", object: "anxiety",
+        polarity: "negated", modality: "stated", qualifier: "after settling in",
+        category: "affect_emotion", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:18", speaker: "SPEAKER_01", start: 274.0, end: 278.5, quote: "Once I got used to the headset, I did not feel anxious anymore." }
+        ]
+      },
+      {
+        subject: "participant", predicate: "feel", object: "sleepiness",
+        polarity: "negated", modality: "stated", qualifier: null,
+        category: "cognition_meditation", mention_count: 1,
+        evidence: [
+          { segment_id: "SPEAKER_01:19", speaker: "SPEAKER_01", start: 285.2, end: 289.1, quote: "I stayed awake and alert, not sleepy." }
+        ]
       }
     ]
   };
+
   let items = [];
   let visible = [];
   let selected = null;
   let nodeFilter = null;
+  let filters = { polarity: null, causal: false, unreviewed: false };
   let graphName = "";
   let graphExtractor = "";
   let decisions = new Map();
@@ -297,6 +499,22 @@
   let hovered = { node: null, link: null };
   let drag = null;
   let loadId = 0;
+
+  function isCausal(item) {
+    return item.subject.trim().toLowerCase() !== "participant";
+  }
+
+  function hasPolarityMetadata() {
+    return items.some((item) => item.polarity === "affirmed" || item.polarity === "negated");
+  }
+
+  function hasActiveFilters() {
+    return Boolean(filters.polarity || filters.causal || filters.unreviewed);
+  }
+
+  function clearFilters() {
+    filters = { polarity: null, causal: false, unreviewed: false };
+  }
 
   function status(item) {
     const isKGGen = graphExtractor === "KGGen";
@@ -336,7 +554,7 @@
     }
     const mod = modalities.get(item.modality);
     if (mod) {
-      box.append(makeTag("Modality", mod, "Stated: fact | Hypothetical: guess"));
+      box.append(makeTag("Modality", mod, "Stated: fact | Hypothetical: tentative guess", item.modality === "hypothetical" ? "hypothetical" : ""));
     }
     if (item.category) {
       box.append(makeTag("Domain", domains.get(item.category) || item.category, ALL_DOMAINS_TIP));
@@ -365,6 +583,7 @@
     decisions = new Map();
     selected = null;
     nodeFilter = null;
+    clearFilters();
     view = { zoom: 1, panX: 0, panY: 0 };
     graphName = typeof data.filename === "string" && data.filename ? data.filename : sourceName;
     graphExtractor = typeof data.extractor === "string" ? data.extractor : "";
@@ -380,12 +599,102 @@
     refresh();
   }
 
+  function importReviewData(data) {
+    if (!Array.isArray(data?.reviews)) {
+      throw new Error("Selected file is not a review JSON.");
+    }
+    if (!items.length) {
+      throw new Error("Load a knowledge graph JSON before importing a review file.");
+    }
+    decisions = new Map();
+    for (const entry of data.reviews) {
+      const id = Number(entry?.relation);
+      if (id >= 1 && id <= items.length && assessments[entry?.decision]) {
+        decisions.set(id, entry.decision);
+      }
+    }
+    el("error").textContent = "";
+    refresh();
+  }
+
+  function renderSummaryAndPills() {
+    const strip = el("summary-strip");
+    const bar = el("pill-bar");
+    if (!items.length) {
+      strip.hidden = true;
+      bar.hidden = true;
+      return;
+    }
+    const hasPol = hasPolarityMetadata();
+    const nAff = items.filter((it) => it.polarity === "affirmed").length;
+    const nNeg = items.filter((it) => it.polarity === "negated").length;
+    const nCausal = items.filter(isCausal).length;
+    const nUnrev = items.length - decisions.size;
+
+    strip.hidden = false;
+    strip.replaceChildren();
+    const parts = [
+      { value: String(items.length), label: " relations" },
+      ...(hasPol ? [
+        { value: String(nAff), label: " affirmed" },
+        { value: String(nNeg), label: " negated", cls: "neg-stat" }
+      ] : []),
+      { value: String(nCausal), label: " causal" },
+      ...(decisions.size ? [{ value: `${decisions.size}/${items.length}`, label: " reviewed" }] : [])
+    ];
+    for (const part of parts) {
+      const span = document.createElement("span");
+      if (part.cls) span.className = part.cls;
+      const strong = document.createElement("strong");
+      strong.textContent = part.value;
+      span.append(strong, document.createTextNode(part.label));
+      strip.append(span);
+    }
+
+    if (!hasPol) filters.polarity = null;
+    const pressed = {
+      all: !hasActiveFilters(),
+      affirmed: filters.polarity === "affirmed",
+      negated: filters.polarity === "negated",
+      causal: filters.causal,
+      unreviewed: filters.unreviewed
+    };
+    const pills = [
+      { id: "all", label: `All (${items.length})` },
+      ...(hasPol ? [
+        { id: "affirmed", label: `Affirmed (${nAff})` },
+        { id: "negated", label: `Negated (${nNeg})`, cls: "pill-neg" }
+      ] : []),
+      { id: "causal", label: `Causal (${nCausal})` },
+      { id: "unreviewed", label: `Unreviewed (${nUnrev})` }
+    ];
+    bar.hidden = false;
+    bar.replaceChildren();
+    for (const p of pills) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `pill ${p.cls || ""}`.trim();
+      btn.dataset.filter = p.id;
+      btn.setAttribute("aria-pressed", String(Boolean(pressed[p.id])));
+      btn.textContent = p.label;
+      bar.append(btn);
+    }
+  }
+
   function updateCount() {
     const filtered = items.length === visible.length ? "" : `${visible.length} shown of `;
     const rev = decisions.size ? ` · ${decisions.size} reviewed` : "";
     el("count").textContent = graphName ? `${filtered}${items.length} relations${rev}` : "";
     el("review-actions").hidden = !items.length;
     el("export").hidden = !decisions.size;
+    renderSummaryAndPills();
+  }
+
+  function matchesQuickFilter(item) {
+    if (filters.polarity && item.polarity !== filters.polarity) return false;
+    if (filters.causal && !isCausal(item)) return false;
+    if (filters.unreviewed && decisions.has(item.id)) return false;
+    return true;
   }
 
   function refresh() {
@@ -394,8 +703,11 @@
     if (nodeFilter) el("node-filter-text").textContent = `Node: ${nodeFilter}`;
     visible = items.filter((item) => {
       if (nodeFilter && item.subject !== nodeFilter && item.object !== nodeFilter) return false;
+      if (!matchesQuickFilter(item)) return false;
+      if (!query) return true;
       const reviewLabel = assessments[decisions.get(item.id)] || "";
-      return normalize([item.subject, item.predicate, item.object, item.qualifier, item.category, status(item), reviewLabel].join(" ")).includes(query);
+      const quotes = Array.isArray(item.evidence) ? item.evidence.map((e) => e?.quote || "").join(" ") : "";
+      return normalize([item.subject, item.predicate, item.object, item.qualifier, item.category, status(item), reviewLabel, quotes].join(" ")).includes(query);
     });
     if (el("sort").value === "cited") {
       visible = [...visible].sort((a, b) => quoteCount(b) - quoteCount(a) || a.id - b.id);
@@ -408,19 +720,42 @@
     for (const item of visible) {
       const row = document.createElement("li");
       const button = document.createElement("button");
+      if (item.polarity === "negated") button.className = "row-neg";
       const head = document.createElement("span");
       head.className = "row-head";
+      const titleWrap = document.createElement("span");
+      titleWrap.className = "row-title";
+      const dec = decisions.get(item.id);
+      if (dec) {
+        const dot = document.createElement("span");
+        dot.className = `rev-dot ${dec}`;
+        dot.title = assessments[dec];
+        titleWrap.append(dot);
+      }
       const title = document.createElement("span");
       title.textContent = [item.subject, item.predicate, item.object].join(" → ");
-      head.append(title);
+      titleWrap.append(title);
+      head.append(titleWrap);
+
+      const badges = document.createElement("span");
+      badges.className = "row-badges";
+      if (item.polarity === "negated") {
+        const nb = document.createElement("span");
+        nb.className = "neg-badge";
+        nb.textContent = "neg";
+        nb.title = "Negated (explicitly denied)";
+        badges.append(nb);
+      }
       const count = quoteCount(item);
       if (count > 1) {
         const badge = document.createElement("span");
         badge.className = "cite-badge";
         badge.textContent = `×${count}`;
         badge.title = `Supported by ${count} quotes`;
-        head.append(badge);
+        badges.append(badge);
       }
+      if (badges.childElementCount) head.append(badges);
+
       const meta = document.createElement("span");
       meta.className = "relation-meta";
       button.type = "button";
@@ -441,6 +776,22 @@
       const active = id === selected;
       row.setAttribute("aria-pressed", String(active));
       row.lastElementChild.textContent = [status(item), assessments[decisions.get(id)]].filter(Boolean).join(" · ");
+      const titleWrap = row.querySelector(".row-title");
+      const oldDot = titleWrap.querySelector(".rev-dot");
+      const dec = decisions.get(id);
+      if (dec) {
+        if (oldDot) {
+          oldDot.className = `rev-dot ${dec}`;
+          oldDot.title = assessments[dec];
+        } else {
+          const dot = document.createElement("span");
+          dot.className = `rev-dot ${dec}`;
+          dot.title = assessments[dec];
+          titleWrap.prepend(dot);
+        }
+      } else if (oldDot) {
+        oldDot.remove();
+      }
       if (active && scrollIntoView) row.scrollIntoView({ block: "nearest" });
     }
     const item = selected === null ? null : items[selected - 1];
@@ -448,6 +799,7 @@
     el("detail-body").hidden = !item;
     el("no-selection").hidden = Boolean(item);
     if (item) {
+      el("triple-box").classList.toggle("is-negated", item.polarity === "negated");
       for (const key of ["subject", "predicate", "object"]) el(key).textContent = item[key];
       renderTags(item);
       el("assessment").value = decisions.get(item.id) || "";
@@ -485,12 +837,39 @@
   function createMap(relations) {
     const byLabel = new Map();
     function node(label) {
-      if (!byLabel.has(label)) byLabel.set(label, { label, degree: 0, x: 0, y: 0, dx: 0, dy: 0 });
+      if (!byLabel.has(label)) {
+        byLabel.set(label, { label, degree: 0, isCausalSubject: false, x: 0, y: 0, dx: 0, dy: 0 });
+      }
       const endpoint = byLabel.get(label);
       endpoint.degree += 1;
       return endpoint;
     }
-    const links = relations.map((item) => ({ item, from: node(item.subject), to: node(item.object) }));
+    const links = relations.map((item) => {
+      const from = node(item.subject);
+      const to = node(item.object);
+      if (isCausal(item)) from.isCausalSubject = true;
+      return { item, from, to, curveIndex: 0, curveCount: 1, curveSign: 1 };
+    });
+
+    // Assign curve slots to parallel edges sharing the same unordered node pair.
+    const pairGroups = new Map();
+    for (const link of links) {
+      if (link.from === link.to) continue;
+      const a = link.from.label;
+      const b = link.to.label;
+      const key = a < b ? `${a}\0${b}` : `${b}\0${a}`;
+      if (!pairGroups.has(key)) pairGroups.set(key, []);
+      pairGroups.get(key).push(link);
+    }
+    for (const group of pairGroups.values()) {
+      if (group.length <= 1) continue;
+      group.forEach((link, idx) => {
+        link.curveIndex = idx;
+        link.curveCount = group.length;
+        link.curveSign = link.from.label < link.to.label ? 1 : -1;
+      });
+    }
+
     const nodes = [...byLabel.values()].sort((a, b) => b.degree - a.degree);
     for (const [index, endpoint] of nodes.entries()) {
       const angle = index * Math.PI * (3 - Math.sqrt(5));
@@ -540,11 +919,40 @@
     const height = canvas.clientHeight;
     let extent = 0.6;
     for (const n of map.nodes) extent = Math.max(extent, Math.abs(n.x), Math.abs(n.y));
-    const sx = (width / 2 - 35) / extent;
-    const sy = (height / 2 - 23) / extent;
+    const sx = (width / 2 - 42) / extent;
+    const sy = (height / 2 - 28) / extent;
     const px = (n) => width / 2 + view.panX + n.x * sx * view.zoom;
     const py = (n) => height / 2 + view.panY + n.y * sy * view.zoom;
     return { width, height, px, py };
+  }
+
+  function edgeGeometry(link, px, py) {
+    const x1 = px(link.from), y1 = py(link.from);
+    const x2 = px(link.to), y2 = py(link.to);
+    if (link.from === link.to) {
+      return { selfLoop: true, x1, y1, x2, y2, cx: x1 + 11, cy: y1 - 10, r: 11, midX: x1 + 11, midY: y1 - 24 };
+    }
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (link.curveCount <= 1 || len < 1) {
+      return { selfLoop: false, curved: false, x1, y1, x2, y2, cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, midX: (x1 + x2) / 2, midY: (y1 + y2) / 2, len };
+    }
+    const spread = Math.min(46, 26 * Math.sqrt(view.zoom));
+    const offset = (link.curveIndex - (link.curveCount - 1) / 2) * spread * link.curveSign;
+    const nx = -dy / len, ny = dx / len;
+    const cx = (x1 + x2) / 2 + nx * offset;
+    const cy = (y1 + y2) / 2 + ny * offset;
+    const midX = 0.25 * x1 + 0.5 * cx + 0.25 * x2;
+    const midY = 0.25 * y1 + 0.5 * cy + 0.25 * y2;
+    return { selfLoop: false, curved: true, x1, y1, x2, y2, cx, cy, midX, midY, len };
+  }
+
+  function pointToSegmentDist(mx, my, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    if (len2 < 0.001) return Math.hypot(mx - ax, my - ay);
+    const t = Math.max(0, Math.min(1, ((mx - ax) * dx + (my - ay) * dy) / len2));
+    return Math.hypot(mx - (ax + t * dx), my - (ay + t * dy));
   }
 
   function hitTest(mx, my) {
@@ -559,17 +967,62 @@
     if (bestNode) return { node: bestNode, link: null };
 
     let bestLink = null;
-    let bestEdgeDist = 8;
+    let bestEdgeDist = 9;
     for (const link of map.links) {
-      const x1 = px(link.from), y1 = py(link.from), x2 = px(link.to), y2 = py(link.to);
-      const dx = x2 - x1, dy = y2 - y1;
-      const len2 = dx * dx + dy * dy;
-      if (len2 < 1) continue;
-      const t = Math.max(0, Math.min(1, ((mx - x1) * dx + (my - y1) * dy) / len2));
-      const d = Math.hypot(mx - (x1 + t * dx), my - (y1 + t * dy));
+      const g = edgeGeometry(link, px, py);
+      let d = Infinity;
+      if (g.selfLoop) {
+        d = Math.abs(Math.hypot(mx - g.cx, my - g.cy) - g.r);
+      } else if (!g.curved) {
+        if (g.len < 1) continue;
+        d = pointToSegmentDist(mx, my, g.x1, g.y1, g.x2, g.y2);
+      } else {
+        let prevX = g.x1, prevY = g.y1;
+        const steps = 12;
+        for (let s = 1; s <= steps; s += 1) {
+          const t = s / steps;
+          const u = 1 - t;
+          const curX = u * u * g.x1 + 2 * u * t * g.cx + t * t * g.x2;
+          const curY = u * u * g.y1 + 2 * u * t * g.cy + t * t * g.y2;
+          d = Math.min(d, pointToSegmentDist(mx, my, prevX, prevY, curX, curY));
+          prevX = curX;
+          prevY = curY;
+        }
+      }
       if (d < bestEdgeDist) { bestEdgeDist = d; bestLink = link; }
     }
     return { node: null, link: bestLink };
+  }
+
+  function measurePillBox(text, cx, cy, width, height) {
+    drawing.font = "600 11.5px system-ui";
+    const padX = 7;
+    const w = drawing.measureText(text).width + padX * 2;
+    const h = 20;
+    const x = Math.max(4, Math.min(width - w - 4, cx - w / 2));
+    const y = Math.max(4, Math.min(height - h - 4, cy - h / 2));
+    return { x, y, w, h, cy: y + h / 2 };
+  }
+
+  function drawPillLabel(text, box, strokeColor, textColor, fillColor, dashed) {
+    const { x, y, w, h } = box;
+    const r = h / 2;
+    drawing.save();
+    drawing.font = "600 11.5px system-ui";
+    drawing.beginPath();
+    drawing.roundRect(x, y, w, h, r);
+    drawing.fillStyle = fillColor;
+    drawing.fill();
+    drawing.setLineDash(dashed ? [4, 3] : []);
+    drawing.strokeStyle = strokeColor;
+    drawing.lineWidth = 1.25;
+    drawing.stroke();
+    drawing.setLineDash([]);
+    drawing.fillStyle = textColor;
+    drawing.textAlign = "center";
+    drawing.textBaseline = "middle";
+    drawing.fillText(text, x + w / 2, y + h / 2 + 0.5);
+    drawing.restore();
   }
 
   function draw() {
@@ -588,70 +1041,147 @@
       : "Select a relation to locate it in the graph.";
     canvas.setAttribute("aria-label", `Network of ${map.nodes.length} nodes and ${visible.length} edges`);
     if (!map.nodes.length) return;
-    function edge(link, selectedEdge, hoveredEdge) {
-      const { from, to, item } = link;
-      const x = px(from), y = py(from), tx = px(to), ty = py(to);
+
+    function drawEdge(link, selectedEdge, hoveredEdge) {
+      const { item } = link;
+      const g = edgeGeometry(link, px, py);
       const count = quoteCount(item);
+      const isNeg = item.polarity === "negated";
       const baseWidth = Math.min(4.2, 1 + 1.25 * Math.log2(count));
+      const strokeVar = isNeg
+        ? "--danger"
+        : (selectedEdge ? "--accent" : (hoveredEdge ? "--text" : (count > 1 ? "--point" : "--edge")));
+
+      drawing.save();
       drawing.beginPath();
-      const baseColor = count > 1 ? "--point" : "--edge";
-      drawing.strokeStyle = color(selectedEdge ? "--accent" : (hoveredEdge ? "--text" : baseColor));
+      drawing.strokeStyle = color(strokeVar);
       drawing.lineWidth = selectedEdge ? Math.max(2.8, baseWidth + 1.1) : (hoveredEdge ? baseWidth + 0.8 : baseWidth);
-      if (from === to) {
-        drawing.arc(x + 10, y - 9, 11, 0, Math.PI * 2);
+      if (isNeg) {
+        drawing.setLineDash([6, 4]);
+        if (!selectedEdge && !hoveredEdge) drawing.globalAlpha = 0.72;
+      }
+      if (g.selfLoop) {
+        drawing.arc(g.cx, g.cy, g.r, 0, Math.PI * 2);
       } else {
-        drawing.moveTo(x, y);
-        drawing.lineTo(tx, ty);
-        if ((selectedEdge || hoveredEdge) && Math.hypot(tx - x, ty - y) > 18) {
-          const angle = Math.atan2(ty - y, tx - x);
-          const tipX = tx - 8 * Math.cos(angle);
-          const tipY = ty - 8 * Math.sin(angle);
-          for (const spread of [-0.55, 0.55]) {
-            drawing.moveTo(tipX, tipY);
-            drawing.lineTo(tipX - 8 * Math.cos(angle + spread), tipY - 8 * Math.sin(angle + spread));
-          }
-        }
+        drawing.moveTo(g.x1, g.y1);
+        if (g.curved) drawing.quadraticCurveTo(g.cx, g.cy, g.x2, g.y2);
+        else drawing.lineTo(g.x2, g.y2);
       }
       drawing.stroke();
+
+      // Solid arrowhead along tangent when active or hovered.
+      if (!g.selfLoop && (selectedEdge || hoveredEdge) && g.len > 18) {
+        const angle = g.curved ? Math.atan2(g.y2 - g.cy, g.x2 - g.cx) : Math.atan2(g.y2 - g.y1, g.x2 - g.x1);
+        const tipX = g.x2 - 9 * Math.cos(angle);
+        const tipY = g.y2 - 9 * Math.sin(angle);
+        drawing.setLineDash([]);
+        drawing.beginPath();
+        for (const spread of [-0.52, 0.52]) {
+          drawing.moveTo(tipX, tipY);
+          drawing.lineTo(tipX - 8.5 * Math.cos(angle + spread), tipY - 8.5 * Math.sin(angle + spread));
+        }
+        drawing.stroke();
+      }
+      drawing.restore();
+      return g;
     }
-    for (const link of map.links) if (link !== active && link !== hovered.link) edge(link, false, false);
-    if (hovered.link && hovered.link !== active) edge(hovered.link, false, true);
-    if (active) edge(active, true, false);
+
+    for (const link of map.links) if (link !== active && link !== hovered.link) drawEdge(link, false, false);
+    const hoveredGeom = hovered.link && hovered.link !== active ? drawEdge(hovered.link, false, true) : null;
+    const activeGeom = active ? drawEdge(active, true, false) : null;
+
     for (const node of map.nodes) {
-      const marked = (active && (node === active.from || node === active.to)) || node === hovered.node;
+      const x = px(node), y = py(node);
+      const isParticipant = node.label.toLowerCase() === "participant";
+      const isFiltered = nodeFilter === node.label;
+      const marked = (active && (node === active.from || node === active.to)) || node === hovered.node || isFiltered;
+      const radius = isParticipant ? 7.2 : (marked ? 6.2 : Math.min(5.8, 2.8 + Math.sqrt(node.degree) / 2));
+
+      if (isFiltered) {
+        drawing.beginPath();
+        drawing.arc(x, y, radius + 4, 0, Math.PI * 2);
+        drawing.strokeStyle = color("--accent");
+        drawing.lineWidth = 1.6;
+        drawing.stroke();
+      }
       drawing.beginPath();
-      drawing.arc(px(node), py(node), marked ? 6.5 : Math.min(6, 2.7 + Math.sqrt(node.degree) / 2), 0, Math.PI * 2);
-      drawing.fillStyle = color(marked ? "--accent" : "--point");
-      drawing.fill();
+      drawing.arc(x, y, radius, 0, Math.PI * 2);
+      if (isParticipant) {
+        drawing.fillStyle = color("--accent");
+        drawing.fill();
+        drawing.strokeStyle = color("--surface");
+        drawing.lineWidth = 2;
+        drawing.stroke();
+      } else if (node.isCausalSubject) {
+        drawing.fillStyle = color(marked ? "--causal" : "--surface");
+        drawing.fill();
+        drawing.strokeStyle = color("--causal");
+        drawing.lineWidth = 2;
+        drawing.stroke();
+      } else {
+        drawing.fillStyle = color(marked ? "--accent" : "--point");
+        drawing.fill();
+      }
     }
+
+    // Reserve the active/hovered predicate pill box first so node labels step around it.
+    const pillTarget = hovered.link
+      ? { link: hovered.link, g: hovered.link === active ? activeGeom : hoveredGeom }
+      : (active ? { link: active, g: activeGeom } : null);
+    let pillSpec = null;
+    const labelBoxes = [];
+    if (pillTarget && pillTarget.g) {
+      const isNeg = pillTarget.link.item.polarity === "negated";
+      const pred = pillTarget.link.item.predicate;
+      const pillText = isNeg ? `${pred} (negated)` : pred;
+      const box = measurePillBox(pillText, pillTarget.g.midX, pillTarget.g.midY, width, height);
+      pillSpec = { text: pillText, box, isNeg };
+      labelBoxes.push({ x: box.x, y: box.cy, w: box.w, h: box.h });
+    }
+
     const candidates = new Set();
     if (active) { candidates.add(active.from); candidates.add(active.to); }
     if (hovered.node) candidates.add(hovered.node);
     if (hovered.link) { candidates.add(hovered.link.from); candidates.add(hovered.link.to); }
-    const baseLabels = width > 500 ? 10 : 5;
-    const maxLabels = Math.min(map.nodes.length, Math.round(baseLabels * view.zoom * view.zoom));
+    const baseLabels = width > 500 ? 20 : 10;
+    const maxLabels = Math.min(map.nodes.length, Math.max(baseLabels, Math.round(baseLabels * view.zoom * view.zoom)));
     for (const node of map.nodes.slice(0, maxLabels)) candidates.add(node);
-    const labelBoxes = [];
+    drawing.textAlign = "left";
     drawing.textBaseline = "middle";
     drawing.lineJoin = "round";
     for (const node of candidates) {
       const x0 = px(node), y0 = py(node);
       if (x0 < -40 || x0 > width + 40 || y0 < -20 || y0 > height + 20) continue;
-      const marked = (active && (node === active.from || node === active.to)) || node === hovered.node;
+      const marked = (active && (node === active.from || node === active.to)) || node === hovered.node || nodeFilter === node.label;
       drawing.font = `${marked ? 600 : 400} 12px system-ui`;
       const label = node.label.length > 26 ? node.label.slice(0, 24) + "…" : node.label;
       const w = drawing.measureText(label).width;
-      const x = Math.max(4, Math.min(width - w - 4, x0 + 9));
+      const h = 14;
+      const x = Math.max(4, Math.min(width - w - 4, x0 + 10));
+      const overlaps = (at) => labelBoxes.some((box) =>
+        Math.abs(box.y - at) < (box.h + h) / 2 + 2 && x < box.x + box.w + 3 && x + w + 3 > box.x
+      );
       let y = y0 - 8;
-      const overlaps = (at) => labelBoxes.some((box) => Math.abs(box.y - at) < 15 && x < box.x + box.w && x + w > box.x);
-      if (overlaps(y)) y += 17;
+      if (overlaps(y)) y = y0 + 11;
+      if (overlaps(y)) y = y0 - 22;
       if (overlaps(y) && !marked) continue;
-      labelBoxes.push({ x, y, w });
+      labelBoxes.push({ x, y, w, h });
       drawing.strokeStyle = color("--surface");
       drawing.lineWidth = 4;
       drawing.strokeText(label, x, y);
-      drawing.fillStyle = color(marked ? "--accent" : "--muted");
+      drawing.fillStyle = color(marked ? "--accent" : (node.isCausalSubject ? "--causal" : "--muted"));
       drawing.fillText(label, x, y);
+    }
+
+    if (pillSpec) {
+      drawPillLabel(
+        pillSpec.text,
+        pillSpec.box,
+        color(pillSpec.isNeg ? "--danger" : "--accent"),
+        color(pillSpec.isNeg ? "--danger" : "--accent"),
+        color("--surface"),
+        pillSpec.isNeg
+      );
     }
   }
 
@@ -674,6 +1204,10 @@
     const factor = Math.exp(-clamped * (event.ctrlKey ? 0.008 : 0.0025));
     zoomAt(factor, event.clientX - rect.left, event.clientY - rect.top);
   }, { passive: false });
+
+  canvas.addEventListener("dblclick", () => {
+    if (map.nodes.length) resetView();
+  });
 
   canvas.addEventListener("pointerdown", (event) => {
     if (!map.nodes.length || event.button !== 0) return;
@@ -736,24 +1270,76 @@
     refresh();
   });
 
-  el("graph-file").addEventListener("change", async (event) => {
-    const file = event.target.files[0];
-    if (!file) return;
+  el("pill-bar").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-filter]");
+    if (!btn) return;
+    const next = btn.dataset.filter;
+    if (next === "all") {
+      clearFilters();
+    } else if (next === "affirmed" || next === "negated") {
+      filters.polarity = filters.polarity === next ? null : next;
+    } else if (next === "causal") {
+      filters.causal = !filters.causal;
+    } else if (next === "unreviewed") {
+      filters.unreviewed = !filters.unreviewed;
+    }
+    view = { zoom: 1, panX: 0, panY: 0 };
+    refresh();
+  });
+
+  async function readAndOpenFile(file, expectReviewOnly = false) {
     const reading = ++loadId;
     try {
       const data = JSON.parse((await file.text()).trim());
-      if (reading === loadId) loadGraph(data, file.name);
+      if (reading !== loadId) return;
+      if (expectReviewOnly || (!Array.isArray(data?.relations) && Array.isArray(data?.reviews))) {
+        importReviewData(data);
+      } else {
+        loadGraph(data, file.name);
+      }
     } catch (error) {
       if (reading === loadId) {
         el("error").textContent = error instanceof SyntaxError
           ? "Selected file does not contain valid JSON." : error.message;
       }
     }
+  }
+
+  el("open-graph").addEventListener("click", () => el("graph-file").click());
+  el("graph-file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (file) await readAndOpenFile(file, false);
+    event.target.value = "";
   });
+
+  // Drag-and-drop JSON support anywhere in the window (auto-detects KG vs review files).
+  let dragDepth = 0;
+  window.addEventListener("dragenter", (event) => {
+    if (event.dataTransfer?.types?.includes("Files")) {
+      event.preventDefault();
+      dragDepth += 1;
+      document.body.classList.add("drop-active");
+    }
+  });
+  window.addEventListener("dragover", (event) => {
+    if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+  });
+  window.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) document.body.classList.remove("drop-active");
+  });
+  window.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("drop-active");
+    const file = event.dataTransfer?.files?.[0];
+    if (file) readAndOpenFile(file, false);
+  });
+
   el("demo").addEventListener("click", () => {
     loadId += 1;
     el("graph-file").value = "";
-    loadGraph(demo, "Fictional example");
+    loadGraph(demo, "Fictional-Sync-Demo.WAV");
   });
   el("filter").addEventListener("input", refresh);
   el("sort").addEventListener("change", refresh);
@@ -768,29 +1354,14 @@
     const decision = event.target.value;
     if (decision) decisions.set(selected, decision);
     else decisions.delete(selected);
-    refreshSelection();
+    if (filters.unreviewed) refresh();
+    else refreshSelection();
   });
   el("import-review").addEventListener("click", () => el("review-file").click());
   el("review-file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
-    if (!file) return;
-    try {
-      const data = JSON.parse((await file.text()).trim());
-      if (!Array.isArray(data?.reviews)) throw new Error("Selected file is not a review JSON.");
-      decisions = new Map();
-      for (const entry of data.reviews) {
-        const id = Number(entry?.relation);
-        if (id >= 1 && id <= items.length && assessments[entry?.decision]) {
-          decisions.set(id, entry.decision);
-        }
-      }
-      el("error").textContent = "";
-      refresh();
-    } catch (error) {
-      el("error").textContent = error instanceof SyntaxError ? "Review file is not valid JSON." : error.message;
-    } finally {
-      event.target.value = "";
-    }
+    if (file) await readAndOpenFile(file, true);
+    event.target.value = "";
   });
   el("export").addEventListener("click", () => {
     const reviews = [...decisions].sort(([a], [b]) => a - b).map(([relation, decision]) => ({ relation, decision }));
@@ -798,10 +1369,46 @@
     const url = URL.createObjectURL(file);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "lnco-review.json";
+    const stem = graphName.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]+/g, "_") || "lnco";
+    link.download = `${stem}.review.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+
+  // Keyboard shortcuts for rapid review when not typing in an input.
+  window.addEventListener("keydown", (event) => {
+    if (!items.length || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+      if (event.key === "Escape") document.activeElement.blur();
+      return;
+    }
+    if (event.key === "Escape") {
+      if (nodeFilter) { nodeFilter = null; view = { zoom: 1, panX: 0, panY: 0 }; refresh(); }
+      else if (hasActiveFilters()) { clearFilters(); view = { zoom: 1, panX: 0, panY: 0 }; refresh(); }
+      return;
+    }
+    if (!visible.length) return;
+    const idx = visible.findIndex((it) => it.id === selected);
+    if (event.key === "ArrowDown" || event.key === "j") {
+      event.preventDefault();
+      selected = visible[idx === -1 ? 0 : Math.min(visible.length - 1, idx + 1)].id;
+      refreshSelection(true);
+    } else if (event.key === "ArrowUp" || event.key === "k") {
+      event.preventDefault();
+      selected = visible[idx === -1 ? 0 : Math.max(0, idx - 1)].id;
+      refreshSelection(true);
+    } else if (selected !== null && ["1", "2", "3", "0", "Backspace"].includes(event.key)) {
+      event.preventDefault();
+      const mapKey = { "1": "supported", "2": "needs_fix", "3": "unsupported" };
+      const next = mapKey[event.key];
+      if (next) decisions.set(selected, next);
+      else decisions.delete(selected);
+      if (filters.unreviewed) refresh();
+      else refreshSelection(true);
+    }
+  });
+
   new ResizeObserver(draw).observe(canvas);
   theme.addEventListener("change", draw);
   refresh();

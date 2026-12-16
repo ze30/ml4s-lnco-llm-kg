@@ -4,6 +4,10 @@ EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with t
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)). This project replaces `Text2AMR2FRED` with a local open-weight LLM knowledge-graph pipeline and evaluates it alongside `KGGen`, keeping all participant transcripts strictly on-device.
 
+![Offline knowledge graph viewer running on a synthetic VR-meditation session](viewer/demo.gif)
+
+*Offline knowledge graph viewer (`viewer/index.html`) running on a built-in synthetic VR-meditation session (no real participant data).*
+
 ## Setup
 
 Tested on Python 3.12.7 with a local OpenAI-compatible server ([Ollama](https://ollama.com/) bound to `127.0.0.1:11434` with `OLLAMA_NO_CLOUD=1`). Never commit files under `data/` or `configs/config.json`.
@@ -102,7 +106,7 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 
 ## KG viewer
 
-Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It runs fully offline (`connect-src 'none'`). Load any `.llm-kg.json` or `.kggen.json` to pan/zoom the graph, filter nodes and edges, sort by timeline or citation count, inspect quotes and tags, and grade relations (`Supported` / `Needs fix` / `Unsupported`). Saved review files can be reloaded with *Load review (.json)* or exported for `kg_benchmark.py --reviews-dir`.
+Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It runs fully offline (`connect-src 'none'`). Open or drag-and-drop any `.llm-kg.json` or `.kggen.json` (or click *Try fictional example*) to pan/zoom the graph, combine polarity, causal, node, and text filters, inspect supporting quotes and timestamps, and grade relations via dropdown or keyboard (`↑`/`↓`, `1`–`3`). Saved reviews can be reloaded with *Load review (.json)* or exported for `kg_benchmark.py --reviews-dir`.
 
 ## Repository structure
 
@@ -117,6 +121,6 @@ Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It 
 - `src/science/`: participant-level Study 4 statistical suite (`run.py`, `neuro.py`, `experiments.py`, `lexicon.py`, `stats.py`, `figures.py`, `synthetic.py`) with a built-in output privacy guard
 - `src/text/{knowledge_graph,opinions,sentiment,senticnet_kb}.py`, `src/analysis/*`: upstream baseline pipeline
 - `scripts/run_kggen.py`: local `KGGen` runner with a loopback-only socket guard
-- `viewer/index.html`: offline interactive KG viewer and manual grading interface
+- `viewer/`: offline interactive KG viewer (`index.html`) and synthetic README demo (`demo.gif`)
 - `configs/config.example.json`: model-agnostic template config
 - `report/`: 4-page CS-433 LaTeX source (`main.tex`), compiled PDF (`main.pdf`), bibliography, and figures
