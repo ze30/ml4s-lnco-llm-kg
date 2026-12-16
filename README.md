@@ -36,7 +36,10 @@ OLLAMA_HOST=127.0.0.1:11434 OLLAMA_NO_CLOUD=1 OLLAMA_FLASH_ATTENTION=1 ollama se
 ollama pull gpt-oss:20b
 ```
 
-If you choose a different model, use its name in both the download command and `llm.model`.
+If you choose a different model, use its full Ollama name and tag in both places. For example, to use `qwen2.5:7b`, make these two changes.
+
+1. In Terminal 2, replace `ollama pull gpt-oss:20b` with `ollama pull qwen2.5:7b`.
+2. In `configs/config.json`, find the `"model"` entry inside `"llm"` and set it to `"model": "qwen2.5:7b"`.
 
 Place diarised participant folders under `data/processed/transcriptions/VMxx/` (`*.SPEAKER_00.transcription.json`, `*.SPEAKER_01.transcription.json`). Because interview transcripts are confidential human-subject neuroscience data belonging to LNCO, they are excluded from this repository. EPFL members wishing to reproduce the full-cohort runs can request access to the dataset by contacting Bruno Herbelin at LNCO (preferred) or the project authors. To verify the setup without lab transcripts, open `viewer/index.html` and click *Try fictional example*, run the synthetic cohort smoke test (`.venv/bin/python -m src.science.synthetic /tmp/fake && .venv/bin/python -m src.science.run --synthetic --fast --kg-dir /tmp/fake/kg --transcripts-dir /tmp/fake/transcriptions --out-dir /tmp/fake/out --local-dir /tmp/fake/local`), run `.venv/bin/python scripts/kg_smoke_test.py` after the AMR download below, or run `.venv-kggen/bin/python -m scripts.run_kggen` on its built-in dialogue.
 
