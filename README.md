@@ -4,7 +4,7 @@ EPFL CS-433 Machine Learning Project 2 (ML for science), in collaboration with t
 
 Built on Bruno Herbelin's [`interview_analysis`](https://github.com/brunoherbelin/interview_analysis) pipeline (MIT License; original documentation archived in [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md)). This project replaces `Text2AMR2FRED` with a local open-weight LLM knowledge-graph pipeline and evaluates it alongside `KGGen`, keeping all participant transcripts strictly on-device.
 
-![Offline knowledge graph viewer running on a synthetic VR-meditation session](viewer/demo.gif)
+https://github.com/user-attachments/assets/ca7bdf38-af33-426d-a1b0-5f419e0bb551
 
 *Offline knowledge graph viewer (`viewer/index.html`) running on a built-in synthetic VR-meditation session (no real participant data).*
 
@@ -121,6 +121,6 @@ Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It 
 - `src/science/`: participant-level Study 4 statistical suite (`run.py`, `neuro.py`, `experiments.py`, `lexicon.py`, `stats.py`, `figures.py`, `synthetic.py`) with a built-in output privacy guard
 - `src/text/{knowledge_graph,opinions,sentiment,senticnet_kb}.py`, `src/analysis/*`: upstream baseline pipeline
 - `scripts/run_kggen.py`: local `KGGen` runner with a loopback-only socket guard
-- `viewer/`: offline interactive KG viewer (`index.html`) and synthetic README demo (`demo.gif`)
+- `viewer/index.html`: offline interactive KG viewer and manual grading interface
 - `configs/config.example.json`: model-agnostic template config
 - `report/`: 4-page CS-433 LaTeX source (`main.tex`), compiled PDF (`main.pdf`), bibliography, and figures
