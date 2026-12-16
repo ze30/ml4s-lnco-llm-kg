@@ -96,6 +96,9 @@ Each script writes aggregate CSVs, JSON summaries, and PNG figures under `data/r
 .venv/bin/python -m src.science.run
 .venv/bin/python -m src.science.neuro
 
+# Appendix Fig. 5: full-cohort KGGen vs guarded LLM interviewer-bleed and construct-inflation diagnostic -> data/results/kggen_diagnostic/
+.venv/bin/python -m src.analysis.kggen_diagnostic
+
 # Appendix Fig. 6: equal-dimension AMR vs LLM classification and clustering -> data/results/downstream_benchmark/
 .venv/bin/python -m src.analysis.downstream_benchmark
 
@@ -116,6 +119,7 @@ Open `viewer/index.html` in any browser (`open viewer/index.html` on macOS). It 
 - `src/analysis/kg_benchmark.py`: multi-extractor intrinsic benchmark and manual review tally
 - `src/analysis/canonicalize_ablation.py`: encoder, cosine-threshold, and antonym-guard ablation on cached raw graphs
 - `src/analysis/lnco_insights.py`: cohort stimulus-to-experience causal map and polarity-aware theme comparison against AMR
+- `src/analysis/kggen_diagnostic.py`: full-cohort `KGGen` vs guarded LLM interviewer-bleed and construct-inflation diagnostic
 - `src/analysis/downstream_benchmark.py`: grouped-CV Logistic Regression and clustering stability comparing `Text2AMR2FRED` vs LLM KGs
 - `src/analysis/llm_kg_analysis.py`: paired Sync/Async, trial-order, crossover, and PCA/K-Means analysis on cleaned LLM graphs
 - `src/science/`: participant-level Study 4 statistical suite (`run.py`, `neuro.py`, `experiments.py`, `lexicon.py`, `stats.py`, `figures.py`, `synthetic.py`) with a built-in output privacy guard
