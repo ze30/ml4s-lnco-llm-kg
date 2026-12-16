@@ -2,12 +2,13 @@
 
 Evaluates the upstream Text2AMR2FRED representations against our local LLM-KG (with
 and without explicit polarity) on the exact same 38 paired participants
-(76 primary interviews, excluding split fragments like VM19-2-Sync_2):
+(76 primary interviews, excluding split fragments):
 
-1. Sync vs Async classification using 5-fold participant-grouped nested CV
+1. Sync vs Async classification using 20-repeat 5-fold participant-grouped nested CV
    L2 Logistic Regression (both raw and within-subject paired-centered).
-2. Unsupervised K-Means + PCA clustering stability (silhouette over k=2..4,
-   200x 80% subsampling bootstrap ARI, K-Means vs GMM ARI, 2D PCA variance).
+2. Unsupervised K-Means + PCA clustering at fixed k = 2 (with k in {2,3,4} logged
+   for sensitivity), using 200x 80% participant-level subsampling bootstrap ARI,
+   K-Means vs GMM ARI, and 2D PCA variance.
 3. Paired Sync vs Async contrast comparison (reusing `llm_kg_analysis` and
    `condition_contrast` on the exact same 38 paired participants).
 
@@ -35,7 +36,6 @@ from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import adjusted_rand_score, balanced_accuracy_score, roc_auc_score, silhouette_score
 from sklearn.mixture import GaussianMixture
-from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -58,6 +58,7 @@ from src.config import config, logger
 from src.text.opinions import ConceptAffect
 
 RANDOM_STATE = 42
+N_CV_REPEATS = 20
 C_GRID = [0.01, 0.05, 0.1, 0.5, 1.0, 5.0, 10.0]
 
 
@@ -153,104 +154,137 @@ def _paired_perm_p(scores: np.ndarray, y: np.ndarray, groups: np.ndarray, n_perm
     return round(pair_acc, 4), round(p_val, 4)
 
 
-def _eval_logreg_cv(X_builder, y: np.ndarray, groups: np.ndarray, paired_center: bool) -> dict[str, Any]:
-    outer = GroupKFold(n_splits=5)
-    oof = np.zeros(len(y), dtype=float)
-    fold_aucs, fold_baccs, cs = [], [], []
+def _eval_logreg_cv(
+    X_builder, y: np.ndarray, groups: np.ndarray, paired_center: bool, n_repeats: int = N_CV_REPEATS
+) -> dict[str, Any]:
+    uniq_groups = np.unique(groups)
+    rep_baccs, rep_aucs, rep_pair_accs, cs = [], [], [], []
+    oof_accum = np.zeros(len(y), dtype=float)
 
-    for tr, te in outer.split(np.zeros(len(y)), y, groups):
-        X_tr, X_te = X_builder(tr, te)
-        if paired_center:
-            X_tr = _center_by_participant(X_tr, groups[tr])
-            X_te = _center_by_participant(X_te, groups[te])
+    for rep in range(n_repeats):
+        rng = np.random.default_rng(RANDOM_STATE + rep)
+        outer_folds = np.array_split(rng.permutation(uniq_groups), 5)
+        oof = np.zeros(len(y), dtype=float)
 
-        best_c, best_auc = 1.0, -1.0
-        for c in C_GRID:
-            inner_oof = np.zeros(len(tr), dtype=float)
-            for itr, iva in GroupKFold(n_splits=4).split(X_tr, y[tr], groups[tr]):
-                pipe = Pipeline([
-                    ("imp", SimpleImputer(strategy="median")),
-                    ("sc", StandardScaler()),
-                    ("clf", LogisticRegression(C=c, max_iter=2000, random_state=RANDOM_STATE)),
-                ])
-                pipe.fit(X_tr[itr], y[tr][itr])
-                inner_oof[iva] = pipe.predict_proba(X_tr[iva])[:, 1]
-            auc = float(roc_auc_score(y[tr], inner_oof))
-            if auc > best_auc:
-                best_auc, best_c = auc, c
+        for te_groups in outer_folds:
+            te_mask = np.isin(groups, te_groups)
+            tr, te = np.where(~te_mask)[0], np.where(te_mask)[0]
+            X_tr, X_te = X_builder(tr, te)
+            if paired_center:
+                X_tr = _center_by_participant(X_tr, groups[tr])
+                X_te = _center_by_participant(X_te, groups[te])
 
-        cs.append(best_c)
-        pipe = Pipeline([
-            ("imp", SimpleImputer(strategy="median")),
-            ("sc", StandardScaler()),
-            ("clf", LogisticRegression(C=best_c, max_iter=2000, random_state=RANDOM_STATE)),
-        ])
-        pipe.fit(X_tr, y[tr])
-        probs = pipe.predict_proba(X_te)[:, 1]
-        oof[te] = probs
-        fold_aucs.append(float(roc_auc_score(y[te], probs)))
-        fold_baccs.append(float(balanced_accuracy_score(y[te], (probs >= 0.5).astype(int))))
+            tr_groups = rng.permutation(np.unique(groups[tr]))
+            inner_folds = np.array_split(tr_groups, 4)
+            best_c, best_auc = 1.0, -1.0
+            for c in C_GRID:
+                inner_oof = np.zeros(len(tr), dtype=float)
+                for va_groups in inner_folds:
+                    iva_mask = np.isin(groups[tr], va_groups)
+                    itr, iva = np.where(~iva_mask)[0], np.where(iva_mask)[0]
+                    pipe = Pipeline([
+                        ("imp", SimpleImputer(strategy="median")),
+                        ("sc", StandardScaler()),
+                        ("clf", LogisticRegression(C=c, max_iter=2000, random_state=RANDOM_STATE)),
+                    ])
+                    pipe.fit(X_tr[itr], y[tr][itr])
+                    inner_oof[iva] = pipe.predict_proba(X_tr[iva])[:, 1]
+                auc = float(roc_auc_score(y[tr], inner_oof))
+                if auc > best_auc:
+                    best_auc, best_c = auc, c
 
-    pair_acc, perm_p = _paired_perm_p(oof, y, groups)
+            cs.append(best_c)
+            pipe = Pipeline([
+                ("imp", SimpleImputer(strategy="median")),
+                ("sc", StandardScaler()),
+                ("clf", LogisticRegression(C=best_c, max_iter=2000, random_state=RANDOM_STATE)),
+            ])
+            pipe.fit(X_tr, y[tr])
+            oof[te] = pipe.predict_proba(X_te)[:, 1]
+
+        oof_accum += oof
+        rep_baccs.append(float(balanced_accuracy_score(y, (oof >= 0.5).astype(int))))
+        rep_aucs.append(float(roc_auc_score(y, oof)))
+        pair_acc, _ = _paired_perm_p(oof, y, groups, n_perm=1)
+        rep_pair_accs.append(pair_acc)
+
+    mean_oof = oof_accum / n_repeats
+    mean_pair_acc, perm_p = _paired_perm_p(mean_oof, y, groups)
     return {
-        "oof_balanced_acc": round(float(balanced_accuracy_score(y, (oof >= 0.5).astype(int))), 4),
-        "oof_roc_auc": round(float(roc_auc_score(y, oof)), 4),
-        "fold_roc_auc_mean": round(float(np.mean(fold_aucs)), 4),
-        "fold_roc_auc_std": round(float(np.std(fold_aucs, ddof=1)), 4),
-        "within_subject_pair_acc": pair_acc,
+        "n_repeats": n_repeats,
+        "oof_balanced_acc": round(float(np.mean(rep_baccs)), 4),
+        "oof_balanced_acc_std": round(float(np.std(rep_baccs, ddof=1)), 4),
+        "oof_roc_auc": round(float(np.mean(rep_aucs)), 4),
+        "oof_roc_auc_std": round(float(np.std(rep_aucs, ddof=1)), 4),
+        "within_subject_pair_acc": round(float(np.mean(rep_pair_accs)), 4),
+        "within_subject_pair_acc_std": round(float(np.std(rep_pair_accs, ddof=1)), 4),
+        "mean_oof_pair_acc": mean_pair_acc,
         "paired_perm_p": perm_p,
         "median_C": float(np.median(cs)),
     }
 
 
-def _eval_clustering(name: str, X: np.ndarray, conds: list[str], B: int = 200) -> dict[str, Any]:
+def _eval_clustering(
+    name: str, X: np.ndarray, groups: np.ndarray, conds: list[str], fixed_k: int = 2, B: int = 200
+) -> dict[str, Any]:
     X_imp = SimpleImputer(strategy="median").fit_transform(X)
     Xz = StandardScaler().fit_transform(X_imp[:, X_imp.std(axis=0) > 1e-9])
+    uniq_groups = np.unique(groups)
+    m_groups = max(fixed_k + 1, int(0.8 * len(uniq_groups)))
 
-    best_k, best_sil, best_labels = 2, -1.0, None
+    by_k: dict[int, dict[str, float]] = {}
+    fixed_labels = None
     for k in (2, 3, 4):
         lab = KMeans(n_clusters=k, n_init=20, random_state=RANDOM_STATE).fit_predict(Xz)
         sil = float(silhouette_score(Xz, lab))
-        if sil > best_sil:
-            best_sil, best_k, best_labels = sil, k, lab
+        rng = np.random.default_rng(RANDOM_STATE)
+        aris = []
+        for _ in range(B):
+            sub_g = rng.choice(uniq_groups, size=m_groups, replace=False)
+            mask = np.isin(groups, sub_g)
+            sub_lab = KMeans(n_clusters=k, n_init=10, random_state=RANDOM_STATE).fit_predict(Xz[mask])
+            aris.append(float(adjusted_rand_score(lab[mask], sub_lab)))
+        by_k[k] = {
+            "silhouette": round(sil, 4),
+            "vm_bootstrap_ari_mean": round(float(np.mean(aris)), 4),
+            "vm_bootstrap_ari_std": round(float(np.std(aris, ddof=1)), 4),
+        }
+        if k == fixed_k:
+            fixed_labels = lab
 
-    gm_lab = GaussianMixture(n_components=best_k, covariance_type="full", random_state=RANDOM_STATE).fit_predict(Xz)
-    km_gmm = float(adjusted_rand_score(best_labels, gm_lab))
-
-    rng = np.random.default_rng(RANDOM_STATE)
-    n, m = len(Xz), max(best_k + 1, int(0.8 * len(Xz)))
-    aris = [
-        float(adjusted_rand_score(
-            best_labels[idx],
-            KMeans(n_clusters=best_k, n_init=10, random_state=RANDOM_STATE).fit_predict(Xz[idx]),
-        ))
-        for idx in (rng.choice(n, size=m, replace=False) for _ in range(B))
-    ]
+    gm_lab = GaussianMixture(n_components=fixed_k, covariance_type="full", random_state=RANDOM_STATE).fit_predict(Xz)
+    km_gmm = float(adjusted_rand_score(fixed_labels, gm_lab))
     pca_2d = float(PCA(n_components=2, random_state=RANDOM_STATE).fit(Xz).explained_variance_ratio_.sum())
 
     cond_p = None
-    if best_k == 2:
+    if fixed_k == 2:
         table = [
-            [sum(l == c and cond == cond_name for l, cond in zip(best_labels, conds)) for cond_name in ("Sync", "Async")]
+            [sum(l == c and cond == cond_name for l, cond in zip(fixed_labels, conds)) for cond_name in ("Sync", "Async")]
             for c in (0, 1)
         ]
         cond_p = round(float(fisher_exact(table)[1]), 4)
 
     return {
-        "representation": name, "n_features": int(Xz.shape[1]), "best_k": best_k,
-        "best_silhouette": round(best_sil, 4),
-        "bootstrap_ari_mean": round(float(np.mean(aris)), 4),
-        "bootstrap_ari_std": round(float(np.std(aris, ddof=1)), 4),
+        "representation": name,
+        "n_features": int(Xz.shape[1]),
+        "k": fixed_k,
+        "silhouette": by_k[fixed_k]["silhouette"],
+        "bootstrap_ari_mean": by_k[fixed_k]["vm_bootstrap_ari_mean"],
+        "bootstrap_ari_std": by_k[fixed_k]["vm_bootstrap_ari_std"],
         "kmeans_vs_gmm_ari": round(km_gmm, 4),
         "pca_2d_variance": round(pca_2d, 4),
         "cluster_condition_fisher_p": cond_p,
+        "k3_silhouette": by_k[3]["silhouette"],
+        "k3_bootstrap_ari_mean": by_k[3]["vm_bootstrap_ari_mean"],
+        "k4_silhouette": by_k[4]["silhouette"],
+        "k4_bootstrap_ari_mean": by_k[4]["vm_bootstrap_ari_mean"],
     }
 
 
 def _plot_benchmark(clf_rows: list[dict[str, Any]], clust_rows: list[dict[str, Any]], out_path: Path) -> None:
-    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11.6, 4.6))
+    fig, (ax, ax2) = plt.subplots(1, 2, figsize=(11.8, 4.6))
 
-    # Left: Sync vs Async grouped-CV Logistic Regression (raw vs within-subject paired-centered).
+    # Left: Sync vs Async 20-repeat participant-grouped nested CV (raw vs within-subject paired-centered).
     reps = list(dict.fromkeys(r["representation"] for r in clf_rows))
     lookup = {(r["representation"], r["task"]): r for r in clf_rows}
     x = np.arange(len(reps))
@@ -261,38 +295,42 @@ def _plot_benchmark(clf_rows: list[dict[str, Any]], clust_rows: list[dict[str, A
     ):
         vals = [lookup[(rep, task)]["oof_balanced_acc"] if task.endswith("raw")
                 else lookup[(rep, task)]["within_subject_pair_acc"] for rep in reps]
-        bars = ax.bar(x + offset, vals, width=w, color=color, alpha=0.88, label=label)
-        for b, v in zip(bars, vals):
-            ax.text(b.get_x() + b.get_width() / 2, v + 0.015, f"{v:.2f}", ha="center", va="bottom", fontsize=8)
+        errs = [lookup[(rep, task)]["oof_balanced_acc_std"] if task.endswith("raw")
+                else lookup[(rep, task)]["within_subject_pair_acc_std"] for rep in reps]
+        bars = ax.bar(x + offset, vals, width=w, yerr=errs, capsize=3, error_kw={"lw": 0.9, "color": "#222"},
+                      color=color, alpha=0.88, label=label)
+        for b, v, e in zip(bars, vals, errs):
+            ax.text(b.get_x() + b.get_width() / 2, v + e + 0.012, f"{v:.2f}", ha="center", va="bottom", fontsize=8)
 
     ax.axhline(0.5, color="0.4", ls="--", lw=1.1, label="Chance (0.50)")
     ax.set_xticks(x)
     ax.set_xticklabels(reps, rotation=16, ha="right", fontsize=8.5)
     ax.set_ylim(0.25, 0.85)
-    ax.set_ylabel("Out-of-fold accuracy (5-fold GroupKFold)")
-    ax.set_title("Sync vs Async Classification\n(L2 Logistic Regression, nested C tuning)", fontsize=9.5)
+    ax.set_ylabel("Out-of-fold accuracy (20× 5-fold GroupKFold)")
+    ax.set_title("Sync vs Async Classification\n(L2 Logistic Regression, 20 repeats ± SD)", fontsize=9.5)
     ax.grid(axis="y", alpha=0.25)
     ax.legend(fontsize=7.8, loc="upper left")
 
-    # Right: Side-by-side unsupervised clustering stability.
+    # Right: Side-by-side unsupervised clustering at fixed k = 2 with participant-level bootstrap.
     creps = [r["representation"] for r in clust_rows]
     cx = np.arange(len(creps))
     cw = 0.25
     for idx, (key, label, color) in enumerate((
-        ("best_silhouette", "Best silhouette", "#2b6cb0"),
-        ("bootstrap_ari_mean", "Bootstrap ARI (200×)", "#2f855a"),
+        ("silhouette", "Silhouette (k = 2)", "#2b6cb0"),
+        ("bootstrap_ari_mean", "Participant-bootstrap ARI (200×)", "#2f855a"),
         ("kmeans_vs_gmm_ari", "K-Means vs GMM ARI", "#805ad5"),
     )):
         vals = [r[key] for r in clust_rows]
         bars = ax2.bar(cx + (idx - 1) * cw, vals, width=cw, color=color, alpha=0.88, label=label)
         for b, v in zip(bars, vals):
-            ax2.text(b.get_x() + b.get_width() / 2, max(v, 0) + 0.018, f"{v:.2f}", ha="center", va="bottom", fontsize=7.8)
+            lbl = f"{0.0 if abs(v) < 0.005 else v:.2f}"
+            ax2.text(b.get_x() + b.get_width() / 2, max(v, 0) + 0.018, lbl, ha="center", va="bottom", fontsize=7.8)
 
     ax2.set_xticks(cx)
     ax2.set_xticklabels(creps, rotation=16, ha="right", fontsize=8.5)
-    ax2.set_ylim(0.0, 1.08)
+    ax2.set_ylim(0.0, 1.16)
     ax2.set_ylabel("Score")
-    ax2.set_title("Unsupervised Clustering Stability\n(identical 76 interviews, k ∈ {2,3,4})", fontsize=9.5)
+    ax2.set_title("Unsupervised Clustering Stability\n(identical 76 sessions, fixed k = 2)", fontsize=9.5)
     ax2.grid(axis="y", alpha=0.25)
     ax2.legend(fontsize=7.8, loc="upper left")
 
@@ -347,15 +385,15 @@ def run_benchmark(amr_dir: Path, llm_dir: Path, output_dir: Path) -> dict[str, A
         for task, centered in (("sync_async_raw", False), ("sync_async_paired", True)):
             clf_rows.append({"representation": name, "task": task, **_eval_logreg_cv(builder, y_cond, groups, centered)})
 
-    # Clustering stability on the identical 76 interviews.
+    # Clustering stability on the identical 76 interviews at fixed k = 2 (with k = 3, 4 logged).
     all_amr_cols = amr_choose_columns(amr_ivs, min_present=max(8, len(amr_ivs) // 5))
     X_amr_full = np.array([[amr_interview_vector(iv, all_amr_cols)[c] for c in all_amr_cols] for iv in amr_ivs])
     conds = [r["condition"] for r in records]
     clust_rows = [
-        _eval_clustering("AMR-Compact (6)", X_amr_comp, conds),
-        _eval_clustering(f"AMR-Full ({len(all_amr_cols)})", X_amr_full, conds),
-        _eval_clustering("LLM-NoPol (8)", np.array([[float(r["llm_row"][f]) for f in clust_nopol_cols] for r in records]), conds),
-        _eval_clustering("LLM-Polarity (8)", np.array([[float(r["llm_row"][f]) for f in clust_pol_cols] for r in records]), conds),
+        _eval_clustering("AMR-Compact (6)", X_amr_comp, groups, conds),
+        _eval_clustering(f"AMR-Full ({len(all_amr_cols)})", X_amr_full, groups, conds),
+        _eval_clustering("LLM-NoPol (8)", np.array([[float(r["llm_row"][f]) for f in clust_nopol_cols] for r in records]), groups, conds),
+        _eval_clustering("LLM-Polarity (8)", np.array([[float(r["llm_row"][f]) for f in clust_pol_cols] for r in records]), groups, conds),
     ]
 
     # Paired Sync vs Async contrasts reusing existing contrast functions.
